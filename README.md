@@ -10,6 +10,7 @@ Speech transcription (Bengali/English) and lab-report extraction service.
 - Document ingestion and validation (Phase 3.1) implemented.
 - OCR-specific image preprocessing and augmentation (Phase 3.2) implemented.
 - Lab-report extraction endpoint (Phase 3.3) implemented with deterministic parser, value/unit normalisation, and raw OCR preservation.
+- Real OCR provider (PaddleOCR) implemented behind the provider adapter (Phase 3.4); kept off the default path.
 
 ## Stack
 
@@ -100,7 +101,25 @@ The response contains:
 }
 ```
 
-### 2. Real Faster-Whisper mode
+### 2. Real PaddleOCR mode
+
+To run real on-device OCR for lab-report extraction, install PaddleOCR 3.x
+and its runtime and set `OCR_PROVIDER=paddleocr`:
+
+```bash
+uv pip install "paddleocr>=3,<4" "paddlepaddle>=3"
+OCR_PROVIDER=paddleocr uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+The first run downloads the PaddleOCR 3.x model weights (~185 MB) into
+`~/.paddlex/official_models`; subsequent runs reuse them. PaddleOCR is not
+installed by default because its dependency tree (PaddlePaddle requires
+`numpy<2.4`, and paddlex pulls `opencv-contrib-python`) conflicts with the
+project's locked environment (which pins `numpy 2.4` and
+`opencv-python-headless`). Install it with `uv pip install` only when you want
+the real OCR path; model weights are downloaded lazily on first OCR request.
+
+### 3. Real Faster-Whisper mode
 
 To run real on-device transcription, set `SPEECH_PROVIDER=faster-whisper`. The
 first run downloads the selected Whisper model; subsequent runs reuse the
@@ -285,9 +304,10 @@ Response:
 ```
 
 The default path uses the mock OCR provider and a deterministic regex-based
-extractor so the service runs without credentials or model downloads. Real OCR
-and future LLM-based extractors can be swapped in via configuration without
-changing the API contract.
+extractor so the service runs without credentials or model downloads. The real
+PaddleOCR provider can be swapped in via `OCR_PROVIDER=paddleocr` without
+changing the API contract. Future LLM-based extractors can be added behind the
+same `LabReportExtractor` protocol.
 
 Documents that are clearly not lab reports return an empty but valid report
 rather than invented data.

@@ -109,14 +109,21 @@ An AI service with two capabilities:
 - **Phase 3 — Document extraction:**
   - Phase 3.1 — Document ingestion and validation.
   - Phase 3.2 — OCR-specific image preprocessing and augmentation.
-  - Phase 3.3 — OCR provider, extraction service, endpoint, value/unit
+  - Phase 3.3 — Lab-report extraction service, endpoint, value/unit
     normaliser, test data.
+  - Phase 3.4 — Real OCR provider (PaddleOCR) behind the `OCRProvider`
+    protocol, activated by configuration. Implemented against the PaddleOCR
+    3.x API (requires `paddleocr>=3,<4` + `paddlepaddle>=3`); PaddleOCR 2.x is
+    unsupported because it needs `numpy<2` and cannot share a virtualenv with
+    the faster-whisper stack.
 - **Phase 4 — Delivery:** Docker (mock default), README, decision-log
   finalisation.
 
 ## 6. Known Limitations
 
-- Speech transcription and document ingestion/preprocessing are implemented;
-  OCR recognition and structured extraction are pending.
+- Speech transcription, document ingestion/preprocessing, lab-report
+  extraction, and a configurable real OCR provider (PaddleOCR) are
+  implemented. The PaddleOCR model weights are downloaded only when the real
+  provider is explicitly enabled.
 - Real FasterWhisper integration tests require a model download and are
   excluded from the default test suite.

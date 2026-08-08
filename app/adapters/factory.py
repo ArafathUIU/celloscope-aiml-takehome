@@ -9,6 +9,7 @@ from app.adapters.extraction.base import LabReportExtractor
 from app.adapters.extraction.deterministic import DeterministicLabReportExtractor
 from app.adapters.ocr.base import OCRProvider
 from app.adapters.ocr.mock import MockOCRProvider
+from app.adapters.ocr.paddle_ocr import PaddleOCRProvider
 from app.adapters.speech.base import SpeechProvider
 from app.adapters.speech.faster_whisper import FasterWhisperProvider
 from app.adapters.speech.mock import MockSpeechProvider
@@ -48,6 +49,8 @@ def get_ocr_provider(provider_name: str) -> OCRProvider:
     """Return an OCR provider for the given configuration value."""
     if provider_name == "mock":
         return MockOCRProvider()
+    if provider_name == "paddleocr":
+        return PaddleOCRProvider()
     raise UnknownProviderError(f"Unknown OCR provider: {provider_name}")
 
 

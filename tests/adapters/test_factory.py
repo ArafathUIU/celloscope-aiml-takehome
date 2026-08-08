@@ -16,6 +16,7 @@ from app.adapters.factory import (
     get_speech_provider,
 )
 from app.adapters.ocr.mock import MockOCRProvider
+from app.adapters.ocr.paddle_ocr import PaddleOCRProvider
 from app.adapters.speech.base import SpeechProvider
 from app.adapters.speech.faster_whisper import FasterWhisperProvider
 from app.adapters.speech.mock import MockSpeechProvider
@@ -30,6 +31,11 @@ def test_get_speech_provider_returns_mock() -> None:
 def test_get_ocr_provider_returns_mock() -> None:
     provider = get_ocr_provider("mock")
     assert isinstance(provider, MockOCRProvider)
+
+
+def test_get_ocr_provider_returns_paddleocr() -> None:
+    provider = get_ocr_provider("paddleocr")
+    assert isinstance(provider, PaddleOCRProvider)
 
 
 def test_get_speech_provider_rejects_unknown() -> None:
@@ -102,3 +108,9 @@ def test_build_ocr_provider_returns_mock_for_default_config() -> None:
     settings = Settings()
     provider = build_ocr_provider(settings)
     assert isinstance(provider, MockOCRProvider)
+
+
+def test_build_ocr_provider_returns_paddleocr_when_configured() -> None:
+    settings = Settings(OCR_PROVIDER="paddleocr")
+    provider = build_ocr_provider(settings)
+    assert isinstance(provider, PaddleOCRProvider)

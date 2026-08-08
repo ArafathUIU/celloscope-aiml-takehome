@@ -62,7 +62,7 @@ unacceptable word-error rate.
 
 ## Decision 2 — OCR provider
 
-**Status:** DRAFT — to be revalidated during the OCR adapter milestone.
+**Status:** DECIDED — PaddleOCR adapter implemented; kept off the default path.
 
 ### Problem
 
@@ -93,6 +93,17 @@ PaddleOCR (self-hosted open source).
 
 - ~500 MB model download — kept off the default `docker compose` path;
   real adapters activate via `.env`.
+- `paddleocr` and `paddlepaddle` are not included in the default dependency set
+  because their dependency tree conflicts with the locked environment
+  (PaddlePaddle requires `numpy<2.4`, the project pins `numpy 2.4`; paddlex
+  pulls `opencv-contrib-python` instead of the `opencv-python-headless` used by
+  the preprocessing layer). The PaddleOCR adapter lazy-imports the library and
+  the README documents manual installation.
+- The adapter targets the **PaddleOCR 3.x** API (`use_textline_orientation`,
+  `predict`). PaddleOCR 2.x is not supported: it requires `numpy<2` and cannot
+  coexist with the faster-whisper stack in a single virtualenv. CPU inference
+  additionally disables oneDNN/MKLDNN (`enable_mkldnn=False`) because
+  PaddlePaddle 3.3.x crashes on the PP-OCRv6 detection model.
 
 ---
 
@@ -156,7 +167,7 @@ it.
 
 ## Decision 5 — Value and unit normalisation canonical form
 
-**Status:** TO BE DECIDED at the normaliser milestone.
+**Status:** DECIDED.
 
 ### Problem
 
@@ -166,8 +177,19 @@ several formats. A canonical form must be designed and documented.
 
 ### Decision
 
-(Pending.) Will be recorded here with the exact canonical forms once
-designed. Anything unparseable is preserved verbatim, never guessed.
+- Numeric values are parsed to `float` where possible; the raw string is
+  preserved when parsing fails.
+- Comparators (`<`, `>`, `<=`, `>=`) are extracted and the numeric portion is
+  stored in `value`.
+- Scientific notation (`1.2 x 10^3`) is expanded to its decimal value.
+- Ranges (`0.8 - 1.2`) store the lower bound as `value` and are flagged as a
+  range in the parsed metadata.
+- Units are canonicalised: `gm/dl` and `g/dl` → `g/dL`; `mg/dl` → `mg/dL`;
+  `mmol/l` → `mmol/L`; `/ul` and `/uL` → `/µL`; `10^3/uL` → `10³/µL`.
+- Dates are normalised to ISO `YYYY-MM-DD` when a known format is recognised;
+  otherwise the raw date string is preserved.
+- Anything that cannot be confidently parsed is preserved verbatim, never
+  guessed.
 
 ---
 

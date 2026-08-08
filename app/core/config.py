@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     DEBUG: bool = False
 
     SPEECH_PROVIDER: Literal["mock", "faster-whisper"] = "mock"
-    OCR_PROVIDER: str = "mock"
+    OCR_PROVIDER: Literal["mock", "paddleocr"] = "mock"
     EXTRACTION_PROVIDER: str = "deterministic"
     USE_MOCK_PROVIDERS: bool = True
 

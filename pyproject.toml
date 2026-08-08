@@ -50,6 +50,10 @@ module = "faster_whisper.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+module = "paddleocr.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 module = "pyttsx3.*"
 ignore_missing_imports = true
 
