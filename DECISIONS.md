@@ -242,3 +242,35 @@ in `app/adapters/`.
 
 - Adds a small amount of abstraction code.
 - Requires maintaining the provider contracts as the system evolves.
+
+---
+
+## Decision 8 — Mock-first providers
+
+**Status:** DECIDED.
+
+### Problem
+
+How can the application be developed, tested, and run in Docker without
+external API credentials or AI model downloads?
+
+### Decision
+
+Implement deterministic mock providers (`MockSpeechProvider`,
+`MockOCRProvider`) behind the provider protocols before building any real
+provider.
+
+### Why
+
+- The assignment requires `docker compose up` on a clean clone to run without
+  credentials or model downloads. Mocks make this possible immediately.
+- Mocks produce deterministic results, making tests fast and reliable.
+- Business logic and API routes can be built and tested independently of
+  slower or rate-limited real providers.
+- The mock path remains useful for CI and local development even after real
+  providers are added.
+
+### Trade-offs
+
+- Mock results do not represent real transcription or OCR quality.
+- Real-provider integration must still be built and validated separately.

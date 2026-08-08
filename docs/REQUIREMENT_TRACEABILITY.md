@@ -26,8 +26,8 @@ table is updated throughout development.
 | 19 | Self-sourced test data with provenance + reference transcripts | `testdata/` | Pending |
 | 20 | Speech provider abstraction | `app/adapters/speech/base.py` | Done |
 | 21 | Real speech provider | `app/adapters/speech/` | Pending |
-| 22 | Mock speech provider | `app/adapters/speech/` | Pending |
+| 22 | Mock speech provider | `app/adapters/speech/mock.py` | Done |
 | 23 | OCR provider abstraction | `app/adapters/ocr/base.py` | Done |
 | 24 | Real OCR provider | `app/adapters/ocr/` | Pending |
-| 25 | Mock OCR provider | `app/adapters/ocr/` | Pending |
-| 26 | Runtime provider selection | `app/services/` or `app/adapters/` | Pending |
+| 25 | Mock OCR provider | `app/adapters/ocr/mock.py` | Done |
+| 26 | Runtime provider selection | `app/adapters/factory.py` | Done for mocks |

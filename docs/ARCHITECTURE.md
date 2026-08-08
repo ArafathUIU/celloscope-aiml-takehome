@@ -1,7 +1,7 @@
 # Architecture
 
-> **Status:** Provider abstraction layer defined. Concrete adapters and
-> services are still pending.
+> **Status:** Mock providers implemented. Real providers and services are
+> still pending.
 
 ## Goal
 
@@ -51,10 +51,24 @@ Services depend on these protocols, not on concrete implementations. Each
 protocol has at least two concrete adapters:
 
 - **Real:** an actual provider (hosted API or self-hosted model).
-- **Mock:** replays recorded responses from disk — no network, no model load.
+- **Mock:** deterministic, offline replay — no network, no model load.
+
+Implemented mocks:
+
+```
+SpeechProvider
+ └── MockSpeechProvider      (app/adapters/speech/mock.py)
+
+OCRProvider
+ └── MockOCRProvider         (app/adapters/ocr/mock.py)
+```
 
 The active implementation is chosen by configuration (environment), not by
 code change. Mocks are the default so the service runs on a clean clone.
+
+Provider resolution is handled by a small factory (`app/adapters/factory.py`)
+that is only used at composition time. Services receive a protocol instance
+and remain unaware of which adapter is active.
 
 This design isolates external dependencies behind stable contracts. Replacing
 one provider with another does not require changes to the service or API
