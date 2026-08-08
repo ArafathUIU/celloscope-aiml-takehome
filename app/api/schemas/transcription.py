@@ -1,6 +1,15 @@
 """API request/response schemas for transcription."""
 
+from enum import Enum
+
 from pydantic import BaseModel, Field
+
+
+class SupportedLanguage(str, Enum):
+    """Languages supported for explicit transcription requests."""
+
+    EN = "en"
+    BN = "bn"
 
 
 class TranscriptionResponse(BaseModel):

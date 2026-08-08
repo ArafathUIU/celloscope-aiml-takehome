@@ -83,6 +83,10 @@ The response contains:
 }
 ```
 
+Supported languages are `en` and `bn`; omit `language` to let the provider
+auto-detect. Audio files are limited to 25 MB by default and must be a common
+audio format (e.g. wav, mp3, m4a, ogg, webm, flac).
+
 Stop the environment with:
 
 ```bash

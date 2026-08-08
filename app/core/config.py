@@ -28,5 +28,8 @@ class Settings(BaseSettings):
     WHISPER_DEVICE: str = "cpu"
     WHISPER_COMPUTE_TYPE: str = "int8"
 
+    # Upload limits
+    MAX_AUDIO_FILE_SIZE_MB: int = 25
+
 
 settings = Settings()
