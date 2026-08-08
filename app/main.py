@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 
+from app.api.routes import transcription
 from app.core.config import settings
 
 app = FastAPI(
@@ -9,6 +10,8 @@ app = FastAPI(
     version=settings.APP_VERSION,
     debug=settings.DEBUG,
 )
+
+app.include_router(transcription.router)
 
 
 @app.get("/")

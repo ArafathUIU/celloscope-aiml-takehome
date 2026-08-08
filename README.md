@@ -62,6 +62,26 @@ The API is available at `http://localhost:8000`.
 
 - `GET /` — service metadata
 - `GET /health` — health check
+- `POST /api/v1/transcribe` — transcribe an audio file
+
+Example transcription request using the default mock provider:
+
+```bash
+curl -X POST "http://localhost:8000/api/v1/transcribe" \
+  -F "audio=@sample.wav" \
+  -F "language=en"
+```
+
+The response contains:
+
+```json
+{
+  "transcript": "...",
+  "language": "en",
+  "duration": 0.0,
+  "provider": "mock"
+}
+```
 
 Stop the environment with:
 
