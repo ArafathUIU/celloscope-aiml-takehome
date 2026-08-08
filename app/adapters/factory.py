@@ -8,7 +8,9 @@ composition time.
 from app.adapters.ocr.base import OCRProvider
 from app.adapters.ocr.mock import MockOCRProvider
 from app.adapters.speech.base import SpeechProvider
+from app.adapters.speech.faster_whisper import FasterWhisperProvider
 from app.adapters.speech.mock import MockSpeechProvider
+from app.core.config import Settings
 
 
 class UnknownProviderError(ValueError):
@@ -20,6 +22,24 @@ def get_speech_provider(provider_name: str) -> SpeechProvider:
     if provider_name == "mock":
         return MockSpeechProvider()
     raise UnknownProviderError(f"Unknown speech provider: {provider_name}")
+
+
+def build_speech_provider(settings: Settings) -> SpeechProvider:
+    """Build a speech provider from typed application settings.
+
+    This is the composition-time entry point. It reads SPEECH_PROVIDER and
+    passes provider-specific configuration to the chosen adapter without
+    exposing those details to services or routes.
+    """
+    if settings.SPEECH_PROVIDER == "mock":
+        return MockSpeechProvider()
+    if settings.SPEECH_PROVIDER == "faster-whisper":
+        return FasterWhisperProvider(
+            model_size=settings.WHISPER_MODEL_SIZE,
+            device=settings.WHISPER_DEVICE,
+            compute_type=settings.WHISPER_COMPUTE_TYPE,
+        )
+    raise UnknownProviderError(f"Unknown speech provider: {settings.SPEECH_PROVIDER}")
 
 
 def get_ocr_provider(provider_name: str) -> OCRProvider:

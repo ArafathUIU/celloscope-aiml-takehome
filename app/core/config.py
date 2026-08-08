@@ -1,5 +1,7 @@
 """Application configuration."""
 
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,7 +19,7 @@ class Settings(BaseSettings):
     SERVICE_NAME: str = "celloscope-ai"
     DEBUG: bool = False
 
-    SPEECH_PROVIDER: str = "mock"
+    SPEECH_PROVIDER: Literal["mock", "faster-whisper"] = "mock"
     OCR_PROVIDER: str = "mock"
     USE_MOCK_PROVIDERS: bool = True
 

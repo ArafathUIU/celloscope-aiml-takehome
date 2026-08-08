@@ -1,5 +1,8 @@
 """Tests for application configuration."""
 
+import pytest
+from pydantic import ValidationError
+
 from app.core.config import Settings
 
 
@@ -22,3 +25,13 @@ def test_env_override(monkeypatch) -> None:
     assert settings.APP_VERSION == "9.9.9"
     assert settings.SERVICE_NAME == "test-service"
     assert settings.DEBUG is True
+
+
+def test_speech_provider_accepts_faster_whisper() -> None:
+    settings = Settings(SPEECH_PROVIDER="faster-whisper")
+    assert settings.SPEECH_PROVIDER == "faster-whisper"
+
+
+def test_speech_provider_rejects_invalid_value() -> None:
+    with pytest.raises(ValidationError):
+        Settings(SPEECH_PROVIDER="invalid-provider")
