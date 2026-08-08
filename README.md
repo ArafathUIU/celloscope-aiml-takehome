@@ -44,8 +44,15 @@ docs/             engineering documentation
 ```bash
 uv sync
 uv run pytest
+uv run pytest --cov
 uv run ruff check .
-uv run mypy app
+uv run mypy .
+```
+
+Run optional integration tests (may download models):
+
+```bash
+uv run pytest -m integration
 ```
 
 ## Running with Docker
