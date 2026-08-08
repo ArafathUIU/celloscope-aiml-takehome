@@ -1,7 +1,7 @@
 # Architecture
 
-> **Status:** DRAFT. The layering is established; concrete modules will be
-> described as they are implemented.
+> **Status:** Provider abstraction layer defined. Concrete adapters and
+> services are still pending.
 
 ## Goal
 
@@ -11,16 +11,20 @@ concerns never leak into HTTP handling.
 ## Layers
 
 ```
-HTTP  →  api/          HTTP routing, request/response models, validation
-            services/  orchestration and business logic
-                adapters/   provider and model integration
+HTTP  →  api/                    HTTP routing, request/response models, validation
+             services/           orchestration and business logic
+                 adapters/       provider integration
+                     speech/     SpeechProvider protocol + concrete adapters
+                     ocr/        OCRProvider protocol + concrete adapters
 ```
 
 Dependencies point inward only:
 
 - `api/` depends on `services/`.
-- `services/` depends on `adapters/`.
-- `adapters/` has no downward dependencies — it is the leaf boundary.
+- `services/` depends on provider abstractions (`SpeechProvider`, `OCRProvider`).
+- Concrete adapters implement the protocols and have no downward dependencies.
+- Domain models (`app/models/`) are used by services and adapters but depend on
+  neither FastAPI nor provider SDKs.
 
 ### Enforcement (mechanical)
 
@@ -38,14 +42,23 @@ Dependencies point inward only:
 
 ## Provider adapter pattern
 
-Both endpoints expose a single interface in front of (at least) two
-implementations:
+Each capability is defined by a protocol in `app/adapters/`:
+
+- `SpeechProvider` in `app/adapters/speech/base.py`
+- `OCRProvider` in `app/adapters/ocr/base.py`
+
+Services depend on these protocols, not on concrete implementations. Each
+protocol has at least two concrete adapters:
 
 - **Real:** an actual provider (hosted API or self-hosted model).
 - **Mock:** replays recorded responses from disk — no network, no model load.
 
 The active implementation is chosen by configuration (environment), not by
 code change. Mocks are the default so the service runs on a clean clone.
+
+This design isolates external dependencies behind stable contracts. Replacing
+one provider with another does not require changes to the service or API
+layers.
 
 ## Non-negotiable data rule
 

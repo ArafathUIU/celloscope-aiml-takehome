@@ -204,3 +204,41 @@ real provider.
 - Slightly larger repository footprint (Dockerfile, compose file, .dockerignore).
 - Image size is not minimized to the last megabyte; the priority is correctness
   and simplicity over a minimal multi-stage build.
+
+---
+
+## Decision 7 — Provider abstraction layer
+
+**Status:** DECIDED.
+
+### Problem
+
+How should external speech-to-text and OCR providers be integrated so the
+service can switch between real providers, mock providers, and future
+alternatives without rewriting business logic?
+
+### Options
+
+- **Direct SDK calls from services:** Simple at first but couples business
+  logic to vendor APIs and makes testing dependent on network or model loads.
+- **Provider abstractions with concrete adapters:** Services depend on
+  protocols; concrete adapters implement the protocols and hide SDK details.
+
+### Decision
+
+Use provider protocols (`SpeechProvider`, `OCRProvider`) and concrete adapters
+in `app/adapters/`.
+
+### Why
+
+- Isolates external dependencies behind stable contracts.
+- Keeps business logic independent of vendor SDKs.
+- Makes the service testable with lightweight stub implementations.
+- Supports the assignment's explicit provider adapter pattern requirement.
+- Allows provider replacement (e.g. faster-whisper ↔ Sarvam, PaddleOCR ↔ cloud
+  vision) without changing services or routes.
+
+### Trade-offs
+
+- Adds a small amount of abstraction code.
+- Requires maintaining the provider contracts as the system evolves.
