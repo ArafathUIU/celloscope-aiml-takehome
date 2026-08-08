@@ -102,8 +102,12 @@ To run real on-device transcription, set `SPEECH_PROVIDER=faster-whisper`. The
 first run downloads the selected Whisper model; subsequent runs reuse the
 cached model via a Docker volume.
 
+For Bengali transcription, `large-v3` is required because smaller Whisper
+models tend to output Devanagari script instead of Bengali Unicode. The
+Compose default for `WHISPER_MODEL_SIZE` is `large-v3`.
+
 ```bash
-SPEECH_PROVIDER=faster-whisper WHISPER_MODEL_SIZE=tiny docker compose up --build
+SPEECH_PROVIDER=faster-whisper docker compose up --build
 ```
 
 Or create a `.env` file (see `.env.example`) and run:
@@ -114,13 +118,13 @@ docker compose up --build
 
 Model-size trade-offs (CPU, `int8`):
 
-- `tiny` — fastest, lowest accuracy; good for quick smoke tests.
+- `tiny` — fastest, lowest accuracy; good for quick English smoke tests.
 - `base` — faster than `small`, lower accuracy.
-- `small` — default; better multilingual accuracy than `tiny`/`base`.
-- `medium` — slower, stronger accuracy; larger download.
-- `large-v3` — largest/slowest; required for reliable Bengali Unicode script
-  output. `small` and `medium` tend to produce Devanagari phonetic output for
-  Bengali speech.
+- `small` — better multilingual accuracy than `tiny`/`base`.
+- `medium` — slower, stronger accuracy; still tends to produce Devanagari
+  output for Bengali speech.
+- `large-v3` — largest/slowest; **required for reliable Bengali Unicode script
+  output**. This is the default when the real provider is enabled.
 
 Supported languages are `en` and `bn`; omit `language` to let the provider
 auto-detect. Audio files are limited to 25 MB by default and must be a common

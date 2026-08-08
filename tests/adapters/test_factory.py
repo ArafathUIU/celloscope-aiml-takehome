@@ -63,7 +63,7 @@ def test_build_speech_provider_uses_default_whisper_config() -> None:
     settings = Settings(SPEECH_PROVIDER="faster-whisper")
     provider = build_speech_provider(settings)
     assert isinstance(provider, FasterWhisperProvider)
-    assert provider.model_size == "small"
+    assert provider.model_size == "large-v3"
     assert provider.device == "cpu"
     assert provider.compute_type == "int8"
 

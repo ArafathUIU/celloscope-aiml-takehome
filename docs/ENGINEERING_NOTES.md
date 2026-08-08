@@ -85,9 +85,11 @@ An AI service with two capabilities:
 - **OCR quality:** photographed lab reports are hard (angle, shadow,
   cut-off). Mitigation: PaddleOCR choice, mock tests for degraded inputs,
   graceful degradation for non-lab-report documents.
-- **Bengali speech:** Whisper-family models are weak here; we chose a
-  Bengali-tuned provider and will validate against self-recorded reference
-  transcripts.
+- **Bengali speech:** Whisper `small` and `medium` produced Devanagari output
+  for verified Bengali audio. `large-v3` produces Bengali Unicode script and
+  is now the configured real-provider model. Remaining spelling/orthographic
+  errors are model transcription limitations and are not artificially
+  corrected.
 - **No-speech detection:** based on empty or whitespace-only segments from the
   provider. It avoids treating silence as an error but may not perfectly
   classify very quiet speech or non-speech sounds.

@@ -39,7 +39,7 @@ def test_speech_provider_rejects_invalid_value() -> None:
 
 def test_default_whisper_settings() -> None:
     settings = Settings()
-    assert settings.WHISPER_MODEL_SIZE == "small"
+    assert settings.WHISPER_MODEL_SIZE == "large-v3"
     assert settings.WHISPER_DEVICE == "cpu"
     assert settings.WHISPER_COMPUTE_TYPE == "int8"
 

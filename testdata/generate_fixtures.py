@@ -10,8 +10,14 @@ This script produces:
 - speech_en.wav: English TTS saying a short sentence
 - speech_with_silence.wav: English TTS padded with silence
 
-speech_bn.wav must be provided separately because reliable Bengali TTS is
-not available in a lightweight, offline package.
+speech_bn.wav is generated separately using Google Text-to-Speech (gTTS)
+because no reliable offline Bengali TTS is available in a lightweight
+package. The fixture uses the verified Bengali sentence:
+
+    "আমি আজকে অফিসে যাচ্ছি।"
+
+and is stored alongside its reference transcript in
+`testdata/transcripts/speech_bn.txt`.
 """
 
 import os
@@ -79,6 +85,34 @@ def pad_with_silence(input_path: Path, output_path: Path, padding_seconds: float
         out.setsampwidth(params.sampwidth)
         out.setframerate(params.framerate)
         out.writeframes(combined)
+
+
+def generate_bengali_fixture(output_path: Path) -> None:
+    """Generate the Bengali speech fixture using gTTS.
+
+    Requires an internet connection and the `gtts` and `soundfile` packages:
+
+        uv pip install gtts soundfile
+
+    The chosen sentence is short, has a known reference transcript, and is
+    pronounced in Bengali by Google's TTS service.
+    """
+    try:
+        import soundfile as sf
+        from gtts import gTTS
+    except ImportError as exc:
+        raise RuntimeError(
+            "Bengali fixture generation requires 'gtts' and 'soundfile'. "
+            "Install them with: uv pip install gtts soundfile"
+        ) from exc
+
+    sentence = "আমি আজকে অফিসে যাচ্ছি।"
+    tmp_mp3 = output_path.with_suffix(".mp3")
+    tts = gTTS(text=sentence, lang="bn")
+    tts.save(str(tmp_mp3))
+    data, sample_rate = sf.read(str(tmp_mp3))
+    sf.write(str(output_path), data, sample_rate, subtype="PCM_16")
+    os.remove(tmp_mp3)
 
 
 def main() -> None:

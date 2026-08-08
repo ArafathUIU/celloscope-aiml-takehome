@@ -24,7 +24,8 @@ class Settings(BaseSettings):
     USE_MOCK_PROVIDERS: bool = True
 
     # faster-whisper configuration (used when SPEECH_PROVIDER=faster_whisper)
-    WHISPER_MODEL_SIZE: str = "small"
+    # large-v3 is required for reliable Bengali Unicode script output.
+    WHISPER_MODEL_SIZE: str = "large-v3"
     WHISPER_DEVICE: str = "cpu"
     WHISPER_COMPUTE_TYPE: str = "int8"
 

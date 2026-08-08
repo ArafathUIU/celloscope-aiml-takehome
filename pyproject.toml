@@ -45,6 +45,14 @@ ignore_missing_imports = true
 module = "pyttsx3.*"
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+module = "gtts.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "soundfile.*"
+ignore_missing_imports = true
+
 [tool.coverage.run]
 source = ["app"]
 omit = ["*/tests/*"]
