@@ -106,14 +106,17 @@ An AI service with two capabilities:
 - **Phase 1 — Foundation:** repository init, structure, docs, dependencies.
 - **Phase 2 — Speech transcription:** transcription provider adapters,
   service, endpoint, validation, no-speech handling, test data.
-- **Phase 3 — Document extraction:** OCR provider, extraction service,
-  endpoint, value/unit normaliser, test data.
+- **Phase 3 — Document extraction:**
+  - Phase 3.1 — Document ingestion and validation.
+  - Phase 3.2 — OCR-specific image preprocessing and augmentation.
+  - Phase 3.3 — OCR provider, extraction service, endpoint, value/unit
+    normaliser, test data.
 - **Phase 4 — Delivery:** Docker (mock default), README, decision-log
   finalisation.
 
 ## 6. Known Limitations
 
-- Only the speech transcription pipeline is implemented; document extraction
-  is pending.
+- Speech transcription and document ingestion/preprocessing are implemented;
+  OCR recognition and structured extraction are pending.
 - Real FasterWhisper integration tests require a model download and are
   excluded from the default test suite.

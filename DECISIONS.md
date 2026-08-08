@@ -407,3 +407,59 @@ extraction layer will consume `IngestedDocument` and delegate to an
 - Requires an additional extraction endpoint/service in a later phase.
 - Temporary storage must be managed between ingestion and extraction; Phase 3.1
   cleans up immediately because no downstream consumer exists yet.
+
+---
+
+## Decision 12 — OCR preprocessing pipeline (Phase 3.2)
+
+**Status:** DECIDED.
+
+### Problem
+
+Photographed lab reports (Nothi documents) are often skewed, noisy, unevenly
+lit, faded, or smudged. Before an OCR engine can run, images need
+deterministic preprocessing that preserves Bengali and English glyphs.
+Separately, training/evaluation data needs controlled degradation simulation.
+
+### Options
+
+- **Inline preprocessing inside a future OCR provider.** Ties preprocessing to
+  a specific OCR engine and makes benchmarking harder.
+- **Independent preprocessing layer.** A reusable pipeline of operations that
+  can be called by any future OCR provider or training script.
+
+### Decision
+
+Implement an independent preprocessing layer in `app/preprocessing/`. It
+contains:
+
+- `PreprocessingOperation` abstraction and concrete OpenCV-based operations:
+  deskew, adaptive thresholding, denoising, contrast normalization.
+- `PreprocessingPipeline` to compose operations deterministically.
+- `AugmentationPipeline` using Albumentations for blur, smudge, and occlusion
+  simulation, restricted to training/evaluation data.
+
+### Why
+
+- Keeps preprocessing decoupled from ingestion, OCR provider selection, and the
+  HTTP layer.
+- Operations can be benchmarked and tuned independently of OCR accuracy.
+- The same preprocessing can be reused by any future OCR provider (PaddleOCR,
+  transformer-based vision models, CNN-LSTM hybrids, etc.).
+- Albumentations provides well-tested degradation transforms without custom
+  implementations for blur, smudge, and occlusion.
+
+### Trade-offs
+
+- Adds OpenCV and Albumentations dependencies.
+- Preprocessing hyperparameters (block sizes, clip limits, etc.) are defaults;
+  they may need tuning once real OCR evaluation begins.
+- Phase 3.2 does not perform OCR, so the practical impact on accuracy is
+  unverified until Phase 3.3.
+
+### Important note
+
+The final OCR architecture remains an explicit future decision. The assignment
+requires benchmarking transformer-based vision models against hybrid CNN-LSTM
+approaches for Bengali-English mixed-script recognition. Phase 3.2 is
+intentionally OCR-engine-agnostic.

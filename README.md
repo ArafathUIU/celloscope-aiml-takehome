@@ -7,13 +7,15 @@ Speech transcription (Bengali/English) and lab-report extraction service.
 - Repository initialized, layered project structure established, dependencies pinned via `uv`.
 - FastAPI application containerized with Docker and Docker Compose; default environment runs without credentials or model downloads.
 - Speech transcription pipeline implemented with mock and faster-whisper providers, no-speech handling, and self-sourced test fixtures.
-- Document ingestion and validation (Phase 3.1) implemented; OCR/extraction is pending.
+- Document ingestion and validation (Phase 3.1) implemented.
+- OCR-specific image preprocessing and augmentation (Phase 3.2) implemented; OCR recognition remains pending.
 
 ## Stack
 
 - Python 3.11+ (pinned via `.python-version`)
 - `uv` package manager (`pyproject.toml` + `uv.lock` for reproducible resolution)
 - FastAPI, Pydantic, pydantic-settings, Uvicorn, python-multipart
+- OpenCV (deterministic preprocessing), Albumentations (training augmentation)
 
 ## Project structure
 
@@ -204,6 +206,42 @@ Validation errors return a structured 4xx response with a clear message.
 The endpoint checks file extension, MIME type, magic bytes, filename safety,
 and file size. Uploaded content is stored in a secure temporary file that is
 cleaned up after validation.
+
+## OCR preprocessing and augmentation (Phase 3.2)
+
+**Phase 3.2 does not perform OCR.** It prepares document images for the OCR
+stage that will be implemented in Phase 3.3.
+
+The preprocessing layer lives in `app/preprocessing/` and is completely
+separate from the ingestion API. It provides a composable pipeline of
+deterministic OpenCV operations:
+
+- **Deskew** — corrects small rotation angles.
+- **Adaptive thresholding** — handles uneven illumination.
+- **Denoising** — reduces scanner/photograph noise while preserving glyphs.
+- **Contrast normalization** — improves faded or low-contrast scans with CLAHE.
+
+Each operation is modular and can be enabled/disabled independently. Operations
+are language-agnostic and safe for Bengali, English, and mixed-script content.
+
+A separate `AugmentationPipeline` (Albumentations-based) is provided for
+training and evaluation. It simulates real-world degradations:
+
+- **Blur** (motion / Gaussian)
+- **Smudges** (elastic transform / grid distortion)
+- **Occlusions** (coarse dropout)
+
+Augmentation is for model training/evaluation only and must **not** be applied
+to production documents.
+
+```python
+from app.preprocessing import PreprocessingPipeline, Deskew, AdaptiveThreshold
+
+pipeline = PreprocessingPipeline([Deskew(), AdaptiveThreshold()])
+result = pipeline.apply(image)
+# result.image is the preprocessed numpy array
+# result.applied_operations == ["deskew", "adaptive_threshold"]
+```
 
 ## Transcription Test UI
 
