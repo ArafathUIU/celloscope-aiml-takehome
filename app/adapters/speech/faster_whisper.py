@@ -42,13 +42,26 @@ class FasterWhisperProvider:
                 raise ProviderError(f"Failed to load Whisper model: {exc}") from exc
         return self._model
 
-    def _segments_to_text(self, segments: Any) -> str:
+    def _segments_to_text(self, segments: list[Any]) -> str:
         """Combine faster-whisper segments into a single transcript."""
         return "".join(segment.text for segment in segments)
 
-    def _is_no_speech(self, transcript: str) -> bool:
-        """Return True when the transcript contains no meaningful speech."""
-        return transcript.strip() == ""
+    def _is_no_speech(self, segments: list[Any], transcript: str) -> bool:
+        """Return True when the audio contains no meaningful speech.
+
+        Combines an empty transcript check with the model's own no-speech
+        probability. This catches Whisper hallucinations such as "You" on
+        pure silence while preserving real speech detections.
+        """
+        if transcript.strip() == "":
+            return True
+        if not segments:
+            return True
+        # If every segment is likely non-speech, treat the whole clip as silence.
+        return all(
+            getattr(segment, "no_speech_prob", 0.0) > 0.8
+            for segment in segments
+        )
 
     async def transcribe(
         self,
@@ -69,8 +82,9 @@ class FasterWhisperProvider:
                 language=language,
                 beam_size=5,
             )
+            segments = list(segments)
             transcript = self._segments_to_text(segments)
-            no_speech = self._is_no_speech(transcript)
+            no_speech = self._is_no_speech(segments, transcript)
             return TranscriptionResult(
                 transcript="" if no_speech else transcript,
                 language=language or info.language,

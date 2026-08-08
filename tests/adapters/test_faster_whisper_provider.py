@@ -132,6 +132,20 @@ async def test_transcribe_whitespace_segments_mark_no_speech(provider: FasterWhi
 
 
 @pytest.mark.anyio
+async def test_transcribe_high_no_speech_prob_hallucination_is_no_speech(provider: FasterWhisperProvider) -> None:
+    fake_segments = [SimpleNamespace(text=" You", no_speech_prob=0.9)]
+    fake_info = SimpleNamespace(language="en", duration=2.0)
+    mock_model = MagicMock()
+    mock_model.transcribe.return_value = (fake_segments, fake_info)
+    provider._model = mock_model
+
+    result = await provider.transcribe(b"audio")
+
+    assert result.no_speech is True
+    assert result.transcript == ""
+
+
+@pytest.mark.anyio
 async def test_transcribe_speech_with_pauses_is_not_no_speech(provider: FasterWhisperProvider) -> None:
     fake_segments = [SimpleNamespace(text="hello "), SimpleNamespace(text="world")]
     fake_info = SimpleNamespace(language="en", duration=2.0)
