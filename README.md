@@ -8,7 +8,8 @@ Speech transcription (Bengali/English) and lab-report extraction service.
 - FastAPI application containerized with Docker and Docker Compose; default environment runs without credentials or model downloads.
 - Speech transcription pipeline implemented with mock and faster-whisper providers, no-speech handling, and self-sourced test fixtures.
 - Document ingestion and validation (Phase 3.1) implemented.
-- OCR-specific image preprocessing and augmentation (Phase 3.2) implemented; OCR recognition remains pending.
+- OCR-specific image preprocessing and augmentation (Phase 3.2) implemented.
+- Lab-report extraction endpoint (Phase 3.3) implemented with deterministic parser, value/unit normalisation, and raw OCR preservation.
 
 ## Stack
 
@@ -242,6 +243,68 @@ result = pipeline.apply(image)
 # result.image is the preprocessed numpy array
 # result.applied_operations == ["deskew", "adaptive_threshold"]
 ```
+
+## Lab-report extraction (Phase 3.3)
+
+`POST /api/v1/documents/extract` accepts an image of a medical lab report,
+runs it through the configured OCR provider, and returns a structured English
+extraction. **OCR preserves the source language/script; the structured output
+is English.**
+
+```bash
+curl -X POST "http://localhost:8000/api/v1/documents/extract" \
+  -F "document=@lab_report.png"
+```
+
+Response:
+
+```json
+{
+  "raw_text": "Patient Name: Md. Rahim\nHemoglobin: 13.2 g/dL (12.0-16.0) Normal",
+  "report": {
+    "meta": {
+      "patient_name": "Md. Rahim",
+      "age": null,
+      "sex": null,
+      "report_date": null,
+      "lab_name": null,
+      "reference_no": null
+    },
+    "results": [
+      {
+        "test_name": "Hemoglobin",
+        "value": 13.2,
+        "unit": "g/dL",
+        "reference_range": "12.0-16.0",
+        "flag": "Normal",
+        "raw_line": "Hemoglobin: 13.2 g/dL (12.0-16.0) Normal"
+      }
+    ]
+  }
+}
+```
+
+The default path uses the mock OCR provider and a deterministic regex-based
+extractor so the service runs without credentials or model downloads. Real OCR
+and future LLM-based extractors can be swapped in via configuration without
+changing the API contract.
+
+Documents that are clearly not lab reports return an empty but valid report
+rather than invented data.
+
+### Canonical value format
+
+Numeric values are normalised as follows:
+
+- `12,500` → `12500.0`
+- `<0.5` → `0.5` (comparator preserved in the raw line)
+- `1.2 x 10^3` → `1200.0`
+- `0.8 - 1.2` → `0.8` with a range note
+- Unparseable values are preserved verbatim, never guessed
+
+Units are normalised to canonical forms such as `g/dL`, `mg/dL`, `mmol/L`, and
+`10³/µL`. Dates are normalised to ISO `YYYY-MM-DD` where a known format is
+recognised.
 
 ## Transcription Test UI
 

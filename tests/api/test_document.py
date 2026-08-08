@@ -105,3 +105,33 @@ def test_ingest_preserves_transcription_endpoint() -> None:
     """Document ingestion must not break the existing transcription endpoint."""
     response = client.get("/health")
     assert response.status_code == 200
+
+
+def test_extract_image_endpoint(fixtures_dir: Path) -> None:
+    png_bytes = (fixtures_dir / "sample.png").read_bytes()
+    response = client.post(
+        "/api/v1/documents/extract",
+        files={"document": ("scan.png", BytesIO(png_bytes), "image/png")},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert "raw_text" in data
+    assert "report" in data
+    assert isinstance(data["report"]["results"], list)
+
+
+def test_extract_rejects_pdf_endpoint(fixtures_dir: Path) -> None:
+    pdf_bytes = (fixtures_dir / "sample.pdf").read_bytes()
+    response = client.post(
+        "/api/v1/documents/extract",
+        files={"document": ("report.pdf", BytesIO(pdf_bytes), "application/pdf")},
+    )
+
+    assert response.status_code == 400
+    assert "image" in response.json()["detail"].lower()
+
+
+def test_extract_missing_file_endpoint() -> None:
+    response = client.post("/api/v1/documents/extract")
+    assert response.status_code == 422

@@ -51,3 +51,42 @@ class OCRResult(BaseModel):
         description="Individual lines of raw OCR output, preserving original text",
     )
     provider: str = Field(..., description="Name of the OCR provider that produced the result")
+
+
+class LabReportMeta(BaseModel):
+    """Header metadata for an extracted lab report."""
+
+    patient_name: str | None = Field(None, description="Patient name as extracted from the report")
+    age: str | None = Field(None, description="Patient age as extracted from the report")
+    sex: str | None = Field(None, description="Patient sex/gender as extracted from the report")
+    report_date: str | None = Field(None, description="Report date as extracted from the report")
+    lab_name: str | None = Field(None, description="Laboratory or hospital name")
+    reference_no: str | None = Field(None, description="Report reference number")
+
+
+class LabResult(BaseModel):
+    """A single extracted laboratory test result."""
+
+    test_name: str | None = Field(None, description="Name of the laboratory test")
+    value: float | str | None = Field(
+        None,
+        description="Numeric or preserved value of the test result",
+    )
+    unit: str | None = Field(None, description="Canonical unit of measurement")
+    reference_range: str | None = Field(None, description="Reference range from the report")
+    flag: str | None = Field(None, description="Abnormality flag, e.g. H, L, Normal")
+    raw_line: str = Field(..., description="Exact OCR text for this result row")
+
+
+class ExtractedLabReport(BaseModel):
+    """Structured English representation of a lab report."""
+
+    meta: LabReportMeta = Field(default_factory=LabReportMeta)
+    results: list[LabResult] = Field(default_factory=list)
+
+
+class ExtractionResult(BaseModel):
+    """Full extraction response, preserving raw OCR and structured output."""
+
+    raw_text: str = Field(..., description="Raw OCR text, preserved verbatim")
+    report: ExtractedLabReport = Field(..., description="Structured English extraction")

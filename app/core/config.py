@@ -21,6 +21,7 @@ class Settings(BaseSettings):
 
     SPEECH_PROVIDER: Literal["mock", "faster-whisper"] = "mock"
     OCR_PROVIDER: str = "mock"
+    EXTRACTION_PROVIDER: str = "deterministic"
     USE_MOCK_PROVIDERS: bool = True
 
     # faster-whisper configuration (used when SPEECH_PROVIDER=faster_whisper)

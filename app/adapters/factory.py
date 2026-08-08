@@ -5,6 +5,8 @@ Services depend on the provider protocols and use this factory only at
 composition time.
 """
 
+from app.adapters.extraction.base import LabReportExtractor
+from app.adapters.extraction.deterministic import DeterministicLabReportExtractor
 from app.adapters.ocr.base import OCRProvider
 from app.adapters.ocr.mock import MockOCRProvider
 from app.adapters.speech.base import SpeechProvider
@@ -47,3 +49,20 @@ def get_ocr_provider(provider_name: str) -> OCRProvider:
     if provider_name == "mock":
         return MockOCRProvider()
     raise UnknownProviderError(f"Unknown OCR provider: {provider_name}")
+
+
+def build_ocr_provider(settings: Settings) -> OCRProvider:
+    """Build an OCR provider from typed application settings."""
+    return get_ocr_provider(settings.OCR_PROVIDER)
+
+
+def get_extraction_provider(provider_name: str) -> LabReportExtractor:
+    """Return a lab-report extractor for the given configuration value."""
+    if provider_name == "deterministic":
+        return DeterministicLabReportExtractor()
+    raise UnknownProviderError(f"Unknown extraction provider: {provider_name}")
+
+
+def build_extraction_provider(settings: Settings) -> LabReportExtractor:
+    """Build a lab-report extractor from typed application settings."""
+    return get_extraction_provider(settings.EXTRACTION_PROVIDER)

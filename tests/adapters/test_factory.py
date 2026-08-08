@@ -4,9 +4,14 @@ from unittest.mock import patch
 
 import pytest
 
+from app.adapters.extraction.base import LabReportExtractor
+from app.adapters.extraction.deterministic import DeterministicLabReportExtractor
 from app.adapters.factory import (
     UnknownProviderError,
+    build_extraction_provider,
+    build_ocr_provider,
     build_speech_provider,
+    get_extraction_provider,
     get_ocr_provider,
     get_speech_provider,
 )
@@ -74,3 +79,26 @@ def test_build_speech_provider_mock_does_not_load_whisper_model() -> None:
         provider = build_speech_provider(settings)
     assert isinstance(provider, MockSpeechProvider)
     mock_fw.assert_not_called()
+
+
+def test_get_extraction_provider_returns_deterministic() -> None:
+    provider = get_extraction_provider("deterministic")
+    assert isinstance(provider, DeterministicLabReportExtractor)
+
+
+def test_get_extraction_provider_rejects_unknown() -> None:
+    with pytest.raises(UnknownProviderError, match="Unknown extraction provider"):
+        get_extraction_provider("unknown")
+
+
+def test_build_extraction_provider_returns_deterministic_for_default_config() -> None:
+    settings = Settings()
+    provider = build_extraction_provider(settings)
+    assert isinstance(provider, DeterministicLabReportExtractor)
+    assert isinstance(provider, LabReportExtractor)
+
+
+def test_build_ocr_provider_returns_mock_for_default_config() -> None:
+    settings = Settings()
+    provider = build_ocr_provider(settings)
+    assert isinstance(provider, MockOCRProvider)

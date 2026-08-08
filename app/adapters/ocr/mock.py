@@ -10,18 +10,20 @@ class MockOCRProvider:
     text so the application can run without credentials or OCR libraries.
     """
 
+    def __init__(self, raw_lines: list[str] | None = None) -> None:
+        self.raw_lines = raw_lines or [
+            "Mock OCR result",
+            "Hb: 12.5 mg/dL",
+            "WBC: 7,500 /uL",
+        ]
+
     async def extract(self, image_bytes: bytes) -> OCRResult:
         """Return a deterministic OCR result."""
         if not image_bytes:
             raise ValueError("image_bytes must not be empty")
 
-        raw_lines = [
-            "Mock OCR result",
-            "Hb: 12.5 mg/dL",
-            "WBC: 7,500 /uL",
-        ]
         return OCRResult(
-            raw_text="\n".join(raw_lines),
-            lines=[OCRLine(text=line) for line in raw_lines],
+            raw_text="\n".join(self.raw_lines),
+            lines=[OCRLine(text=line) for line in self.raw_lines],
             provider="mock",
         )

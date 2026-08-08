@@ -463,3 +463,59 @@ The final OCR architecture remains an explicit future decision. The assignment
 requires benchmarking transformer-based vision models against hybrid CNN-LSTM
 approaches for Bengali-English mixed-script recognition. Phase 3.2 is
 intentionally OCR-engine-agnostic.
+
+---
+
+## Decision 13 — Lab-report extraction architecture (Phase 3.3)
+
+**Status:** DECIDED.
+
+### Problem
+
+Extract structured English data from photographed lab reports. The assignment
+requires an exact output schema, raw OCR line preservation, value/unit/date
+normalisation, and graceful degradation for non-lab-report inputs.
+
+### Options
+
+- **Monolithic endpoint that embeds parsing logic.** Fast to write but couples
+  the HTTP contract to a specific parser and makes future LLM-based extraction
+  harder.
+- **Service + provider adapter.** The API depends on a service; the service
+  depends on ``OCRProvider`` and ``LabReportExtractor`` protocols. Concrete
+  adapters can be deterministic regex parsers now and LLM-based extractors
+  later.
+
+### Decision
+
+Use the service + provider adapter pattern. The default ``mock`` OCR path is
+paired with a ``DeterministicLabReportExtractor`` that requires no external
+models or credentials. The extractor returns the assignment's exact schema,
+preserves raw OCR text verbatim, and leaves missing fields as ``null``.
+
+### Why
+
+- Keeps the API contract stable regardless of OCR engine or extraction strategy.
+- Allows a future real OCR provider and/or LLM extractor to be enabled purely by
+  configuration.
+- Meets the assignment requirement that ``docker compose up`` runs without
+  credentials or model downloads.
+- Raw OCR is preserved exactly as returned, satisfying the ``raw_line`` and
+  verbatim-preservation rules.
+
+### Trade-offs
+
+- The deterministic parser covers common lab-report layouts but will miss
+  unusual formats; a future LLM-based extractor can be added behind the same
+  protocol.
+- Value/unit/date normalisation is rule-based and may need expansion as more
+  real report formats are evaluated.
+- Confidence scores are not fabricated; they are omitted when not available from
+  the extractor.
+
+### Source-language note
+
+The assignment PDF specifies English-language lab reports. The implementation
+keeps raw OCR text verbatim, so any non-English text present in the source is
+preserved unchanged. The structured schema itself uses English field names as
+required by the assignment.
