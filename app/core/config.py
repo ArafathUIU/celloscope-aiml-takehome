@@ -21,5 +21,10 @@ class Settings(BaseSettings):
     OCR_PROVIDER: str = "mock"
     USE_MOCK_PROVIDERS: bool = True
 
+    # faster-whisper configuration (used when SPEECH_PROVIDER=faster_whisper)
+    WHISPER_MODEL_SIZE: str = "small"
+    WHISPER_DEVICE: str = "cpu"
+    WHISPER_COMPUTE_TYPE: str = "int8"
+
 
 settings = Settings()

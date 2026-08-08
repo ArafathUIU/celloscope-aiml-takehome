@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.141.1",
+    "faster-whisper>=1.2.1",
     "pydantic>=2.13.4",
     "pydantic-settings>=2.14.2",
     "python-dotenv>=1.2.2",
@@ -25,7 +26,15 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+addopts = "-m \"not integration\""
+markers = [
+    "integration: marks tests that require model downloads or external resources",
+]
 
 [tool.mypy]
 python_version = "3.11"
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = "faster_whisper.*"
+ignore_missing_imports = true
