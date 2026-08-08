@@ -7,7 +7,7 @@ Speech transcription (Bengali/English) and lab-report extraction service.
 - Repository initialized, layered project structure established, dependencies pinned via `uv`.
 - FastAPI application containerized with Docker and Docker Compose; default environment runs without credentials or model downloads.
 - Speech transcription pipeline implemented with mock and faster-whisper providers, no-speech handling, and self-sourced test fixtures.
-- OCR / document-extraction phase is pending.
+- Document ingestion and validation (Phase 3.1) implemented; OCR/extraction is pending.
 
 ## Stack
 
@@ -75,6 +75,7 @@ The API is available at `http://localhost:8000`.
 - `GET /` — service metadata
 - `GET /health` — health check
 - `POST /api/v1/transcribe` — transcribe an audio file
+- `POST /api/v1/documents/ingest` — ingest and validate a document (Phase 3.1)
 
 Example transcription request using the default mock provider:
 
@@ -169,6 +170,40 @@ Stop the environment with:
 ```bash
 docker compose down
 ```
+
+## Document ingestion (Phase 3.1)
+
+`POST /api/v1/documents/ingest` accepts PDF and common image formats (PNG,
+JPEG, TIFF, BMP, WEBP), validates the upload, and returns ingestion metadata.
+OCR and structured extraction are intentionally not implemented in this phase;
+they will be added in subsequent Phase 3.x work.
+
+```bash
+curl -X POST "http://localhost:8000/api/v1/documents/ingest" \
+  -F "document=@report.pdf"
+```
+
+Successful response:
+
+```json
+{
+  "id": "...",
+  "filename": "report.pdf",
+  "original_filename": "report.pdf",
+  "extension": ".pdf",
+  "content_type": "application/pdf",
+  "size_bytes": 12345,
+  "document_type": "pdf",
+  "status": "validated",
+  "message": "Document accepted. OCR processing is implemented in subsequent phases.",
+  "ingested_at": "..."
+}
+```
+
+Validation errors return a structured 4xx response with a clear message.
+The endpoint checks file extension, MIME type, magic bytes, filename safety,
+and file size. Uploaded content is stored in a secure temporary file that is
+cleaned up after validation.
 
 ## Transcription Test UI
 

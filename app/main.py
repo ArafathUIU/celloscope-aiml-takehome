@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 
-from app.api.routes import transcription
+from app.api.routes import document, transcription
 from app.core.config import settings
 
 app = FastAPI(
@@ -15,6 +15,7 @@ app = FastAPI(
 )
 
 app.include_router(transcription.router)
+app.include_router(document.router)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 TEST_UI_PATH = PROJECT_ROOT / "index.html"

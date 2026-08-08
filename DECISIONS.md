@@ -364,3 +364,46 @@ call to `WhisperModel.transcribe`.
   truth, but the semantic content and Bengali script are present.
 - A dedicated Bengali STT provider may offer better accuracy and latency for
   production use.
+
+---
+
+## Decision 11 — Document ingestion architecture (Phase 3.1)
+
+**Status:** DECIDED.
+
+### Problem
+
+The assignment requires extracting structured data from photographed lab
+reports. Before OCR or extraction can run, uploaded documents must be received,
+validated, and safely stored. Phase 3.1 is scoped to ingestion and validation
+only; OCR providers will be added in later phases.
+
+### Options
+
+- **Combine ingestion and OCR in one endpoint.** Simpler initially but couples
+  the upload API to a specific OCR engine and makes benchmarking or swapping
+  engines harder.
+- **Separate ingestion from OCR.** The upload endpoint validates and stores the
+  document, returning a validated document object. A future endpoint or service
+  will pass that object to an OCR provider. This keeps the ingestion API stable
+  regardless of which OCR engine is used.
+
+### Decision
+
+Separate document ingestion from OCR. The ingestion layer produces an
+`IngestedDocument` domain object and never calls an OCR provider. The future
+extraction layer will consume `IngestedDocument` and delegate to an
+`OCRProvider` adapter.
+
+### Why
+
+- The ingestion API contract stays stable when OCR engines are benchmarked or
+  replaced.
+- Validation, security, and storage concerns are isolated from OCR complexity.
+- It mirrors the provider-adapter pattern already used for speech transcription.
+
+### Trade-offs
+
+- Requires an additional extraction endpoint/service in a later phase.
+- Temporary storage must be managed between ingestion and extraction; Phase 3.1
+  cleans up immediately because no downstream consumer exists yet.
