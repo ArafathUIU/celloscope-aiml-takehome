@@ -274,3 +274,42 @@ provider.
 
 - Mock results do not represent real transcription or OCR quality.
 - Real-provider integration must still be built and validated separately.
+
+---
+
+## Decision 9 — No-speech transcription handling
+
+**Status:** DECIDED.
+
+### Problem
+
+Valid audio uploads may contain only silence or ambient noise. The assignment
+requires the service to handle these reliably and distinguish them from invalid
+input, empty uploads, and provider failures.
+
+### Options
+
+- **Return an empty transcript with no explicit indicator.** Ambiguous for API
+  consumers and hard to distinguish from a bug.
+- **Return an explicit `no_speech` boolean.** Clear, self-documenting, and
+  backward-compatible.
+- **Treat no-speech audio as a client error.** Incorrect semantics, because the
+  audio file is valid and the request was processed successfully.
+
+### Decision
+
+Return HTTP 200 with `transcript=""` and `no_speech=true` for valid audio that
+contains no meaningful speech.
+
+### Why
+
+- The audio is valid and the request succeeds, so HTTP 200 is appropriate.
+- The explicit flag makes the API contract unambiguous.
+- It avoids conflating valid silence with invalid input or provider failures.
+- It can be tested deterministically with mock providers and real silence
+  fixtures.
+
+### Trade-offs
+
+- Adds one response field, slightly increasing response size.
+- Consumers must check `no_speech` to handle silence explicitly.

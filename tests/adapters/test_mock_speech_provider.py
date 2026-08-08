@@ -47,3 +47,18 @@ async def test_rejects_empty_audio(provider: MockSpeechProvider) -> None:
 def test_does_not_require_credentials_or_model() -> None:
     provider = MockSpeechProvider()
     assert provider.__class__.__module__ == "app.adapters.speech.mock"
+
+
+@pytest.mark.anyio
+async def test_silence_bytes_mark_no_speech(provider: MockSpeechProvider) -> None:
+    result = await provider.transcribe(bytes(10))
+    assert result.no_speech is True
+    assert result.transcript == ""
+    assert result.provider == "mock"
+
+
+@pytest.mark.anyio
+async def test_normal_audio_does_not_mark_no_speech(provider: MockSpeechProvider) -> None:
+    result = await provider.transcribe(b"fake-audio")
+    assert result.no_speech is False
+    assert result.transcript == "Mock transcription result"

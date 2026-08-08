@@ -70,3 +70,16 @@ def test_service_does_not_import_concrete_providers_or_fastapi() -> None:
     }
     module_names = set(transcription_module.__dict__.keys())
     assert not forbidden.intersection(module_names)
+
+
+@pytest.mark.anyio
+async def test_service_propagates_no_speech_flag(service: TranscriptionService) -> None:
+    result = await service.transcribe(bytes(10))
+    assert result.no_speech is True
+    assert result.transcript == ""
+
+
+@pytest.mark.anyio
+async def test_service_preserves_no_speech_false_for_speech(service: TranscriptionService) -> None:
+    result = await service.transcribe(b"fake-audio")
+    assert result.no_speech is False

@@ -20,9 +20,12 @@ class MockSpeechProvider:
         if not audio_bytes:
             raise ValueError("audio_bytes must not be empty")
 
+        # All-zero bytes simulate silence/no-speech for deterministic testing.
+        no_speech = all(byte == 0 for byte in audio_bytes)
         return TranscriptionResult(
-            transcript="Mock transcription result",
+            transcript="" if no_speech else "Mock transcription result",
             language=language or "auto",
             duration_seconds=0.0,
             provider="mock",
+            no_speech=no_speech,
         )

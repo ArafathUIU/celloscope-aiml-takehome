@@ -19,3 +19,4 @@ class TranscriptionResponse(BaseModel):
     language: str | None = Field(None, description="Detected or requested language code")
     duration: float | None = Field(None, description="Audio duration in seconds")
     provider: str = Field(..., description="Provider that produced the transcription")
+    no_speech: bool = Field(False, description="True when the audio contains no meaningful speech")

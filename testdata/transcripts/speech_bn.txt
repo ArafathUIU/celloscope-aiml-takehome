@@ -1,0 +1,2 @@
+User-provided Bangla audio; reference transcript not verified.
+faster-whisper small (language=bn) produced: प्रिस्रु मी शोबगगेचा बिकती

@@ -88,6 +88,9 @@ An AI service with two capabilities:
 - **Bengali speech:** Whisper-family models are weak here; we chose a
   Bengali-tuned provider and will validate against self-recorded reference
   transcripts.
+- **No-speech detection:** based on empty or whitespace-only segments from the
+  provider. It avoids treating silence as an error but may not perfectly
+  classify very quiet speech or non-speech sounds.
 - **Docker portability:** model downloads and credentials must not be on the
   default compose path. Mitigation: mock-first defaults, `.env`-activated
   real adapters, no secrets committed.
@@ -98,16 +101,17 @@ An AI service with two capabilities:
 
 ## 5. Development Plan
 
-- **Phase 1 — Foundation (current):** repository init, structure, docs,
-  dependencies.
-- **Phase 2 — Core logic:** value/unit normaliser, lab-report parser,
-  service orchestration.
-- **Phase 3 — API + adapters:** FastAPI endpoints, validation, provider
-  adapter pattern (real + mock), tests.
-- **Phase 4 — Delivery:** Docker (mock default), test data, README,
-  decision-log finalisation.
+- **Phase 1 — Foundation:** repository init, structure, docs, dependencies.
+- **Phase 2 — Speech transcription:** transcription provider adapters,
+  service, endpoint, validation, no-speech handling, test data.
+- **Phase 3 — Document extraction:** OCR provider, extraction service,
+  endpoint, value/unit normaliser, test data.
+- **Phase 4 — Delivery:** Docker (mock default), README, decision-log
+  finalisation.
 
 ## 6. Known Limitations
 
-- None yet — Phase 1 is scaffolding only. Will be updated as the system is
-  built and real constraints surface.
+- Only the speech transcription pipeline is implemented; document extraction
+  is pending.
+- Real FasterWhisper integration tests require a model download and are
+  excluded from the default test suite.

@@ -99,6 +99,50 @@ async def test_transcribe_includes_duration(provider: FasterWhisperProvider) -> 
     result = await provider.transcribe(b"audio")
 
     assert result.duration_seconds == 3.5
+    assert result.no_speech is False
+
+
+@pytest.mark.anyio
+async def test_transcribe_empty_segments_mark_no_speech(provider: FasterWhisperProvider) -> None:
+    fake_segments: list[SimpleNamespace] = []
+    fake_info = SimpleNamespace(language="en", duration=2.0)
+    mock_model = MagicMock()
+    mock_model.transcribe.return_value = (fake_segments, fake_info)
+    provider._model = mock_model
+
+    result = await provider.transcribe(b"audio")
+
+    assert result.no_speech is True
+    assert result.transcript == ""
+    assert result.duration_seconds == 2.0
+
+
+@pytest.mark.anyio
+async def test_transcribe_whitespace_segments_mark_no_speech(provider: FasterWhisperProvider) -> None:
+    fake_segments = [SimpleNamespace(text="   "), SimpleNamespace(text="\n\t")]
+    fake_info = SimpleNamespace(language="en", duration=2.0)
+    mock_model = MagicMock()
+    mock_model.transcribe.return_value = (fake_segments, fake_info)
+    provider._model = mock_model
+
+    result = await provider.transcribe(b"audio")
+
+    assert result.no_speech is True
+    assert result.transcript == ""
+
+
+@pytest.mark.anyio
+async def test_transcribe_speech_with_pauses_is_not_no_speech(provider: FasterWhisperProvider) -> None:
+    fake_segments = [SimpleNamespace(text="hello "), SimpleNamespace(text="world")]
+    fake_info = SimpleNamespace(language="en", duration=2.0)
+    mock_model = MagicMock()
+    mock_model.transcribe.return_value = (fake_segments, fake_info)
+    provider._model = mock_model
+
+    result = await provider.transcribe(b"audio")
+
+    assert result.no_speech is False
+    assert result.transcript == "hello world"
 
 
 @pytest.mark.anyio

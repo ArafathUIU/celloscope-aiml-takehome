@@ -201,3 +201,36 @@ def test_get_root_still_works() -> None:
 def test_get_health_still_works() -> None:
     response = client.get("/health")
     assert response.status_code == 200
+
+
+def test_transcribe_response_includes_no_speech_field(override_service) -> None:
+    response = client.post(
+        "/api/v1/transcribe",
+        files={"audio": ("test.wav", BytesIO(b"fake-audio"), "audio/wav")},
+        data={"language": "en"},
+    )
+    assert response.status_code == 200
+    assert "no_speech" in response.json()
+    assert response.json()["no_speech"] is False
+
+
+def test_transcribe_silence_returns_no_speech(override_service) -> None:
+    response = client.post(
+        "/api/v1/transcribe",
+        files={"audio": ("silence.wav", BytesIO(bytes(64)), "audio/wav")},
+        data={"language": "en"},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["no_speech"] is True
+    assert data["transcript"] == ""
+    assert data["language"] == "en"
+
+
+def test_empty_file_is_not_no_speech(override_service) -> None:
+    response = client.post(
+        "/api/v1/transcribe",
+        files={"audio": ("empty.wav", BytesIO(b""), "audio/wav")},
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Audio file is empty"

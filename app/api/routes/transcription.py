@@ -98,4 +98,5 @@ async def transcribe_audio(
         language=result.language,
         duration=result.duration_seconds,
         provider=result.provider,
+        no_speech=result.no_speech,
     )

@@ -46,6 +46,10 @@ class FasterWhisperProvider:
         """Combine faster-whisper segments into a single transcript."""
         return "".join(segment.text for segment in segments)
 
+    def _is_no_speech(self, transcript: str) -> bool:
+        """Return True when the transcript contains no meaningful speech."""
+        return transcript.strip() == ""
+
     async def transcribe(
         self,
         audio_bytes: bytes,
@@ -66,11 +70,13 @@ class FasterWhisperProvider:
                 beam_size=5,
             )
             transcript = self._segments_to_text(segments)
+            no_speech = self._is_no_speech(transcript)
             return TranscriptionResult(
-                transcript=transcript,
+                transcript="" if no_speech else transcript,
                 language=language or info.language,
                 duration_seconds=info.duration,
                 provider="faster-whisper",
+                no_speech=no_speech,
             )
         except Exception as exc:
             raise ProviderError(f"Transcription failed: {exc}") from exc
