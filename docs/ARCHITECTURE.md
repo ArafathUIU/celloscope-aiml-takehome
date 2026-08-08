@@ -1,7 +1,7 @@
 # Architecture
 
-> **Status:** Mock providers implemented. Real providers and services are
-> still pending.
+> **Status:** Transcription service implemented. OCR service and API routes
+> are still pending.
 
 ## Goal
 
