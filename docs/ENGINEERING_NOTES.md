@@ -50,17 +50,22 @@ An AI service with two capabilities:
 
 ### Speech recognition
 
-- **Option A — OpenAI Whisper API / faster-whisper:** Strong on English and
-  high-resource languages; effectively fails on Bengali (FLEURS: ~104% WER
-  for large-v2; Bengali leaderboard ~78% WER for the API). Self-hosting
-  adds a model download and CPU/GPU load.
-- **Option B — Sarvam AI `saaras:v3`:** Trained on Indian speech; ~19–20%
-  WER on IndicVoices/BRIDGE; one model covers `bn`, `en`, and auto-detect.
-  Hosted, so no model download. REST cap ~30 s per request (Batch API for
-  longer audio).
-- **Decision:** Sarvam AI `saaras:v3`. Accuracy on Bengali is the
-  differentiator in this brief, and the hosted API keeps the real path light.
-  Disclosed limitation: code-mixed Bengali–English reliability is partial.
+- **Option A — faster-whisper (self-hosted):** Open-source Whisper
+  implementation; offline, no API key, supports auto-detection. Strong on
+  English; Bengali quality is uncertain (published FLEURS ~104% WER for
+  large-v2; API leaderboard ~78% WER). CPU inference on the available
+  hardware means using a smaller model (`base`/`small`) for acceptable
+  latency, trading some accuracy for speed.
+- **Option B — Sarvam AI `saaras:v3` (hosted):** Trained on Indian speech;
+  ~19–20% WER on IndicVoices/BRIDGE; one model covers `bn`, `en`, and
+  auto-detect. Hosted, so no model download, but requires an API key and
+  network. REST cap ~30 s per request (Batch API for longer audio).
+- **Decision:** Use faster-whisper as the primary real adapter. Validate
+  against self-recorded Bengali clips with reference transcripts. If the
+  measured word-error rate is unacceptable, switch the default real adapter
+  to Sarvam `saaras:v3` while keeping both behind the same interface.
+  Disclosed limitation: code-mixed Bengali–English reliability is expected
+  to be partial with either provider.
 
 ### OCR
 

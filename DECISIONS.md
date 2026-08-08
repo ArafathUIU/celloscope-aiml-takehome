@@ -9,7 +9,7 @@ trade-offs accepted.
 
 ## Decision 1 — Speech recognition provider
 
-**Status:** DRAFT — to be revalidated during the ASR adapter milestone.
+**Status:** DECIDED — primary choice locked; Bengali validation pending.
 
 ### Problem
 
@@ -19,31 +19,44 @@ auto-detection, per the assignment.
 
 ### Options
 
-- **OpenAI Whisper API** — hosted, no model download.
-- **faster-whisper** — self-hosted open source, offline.
+- **OpenAI Whisper API / faster-whisper** — Whisper-family models; hosted API
+  or self-hosted open source, offline.
 - **Sarvam AI `saaras:v3`** — hosted API built for Indian languages.
 
 ### Decision
 
-Sarvam AI `saaras:v3` (cloud API).
+**Primary:** faster-whisper (self-hosted open source).  
+**Fallback:** Sarvam AI `saaras:v3` if self-recorded Bengali validation shows
+unacceptable word-error rate.
 
 ### Why
 
-- Bengali is the core language in this brief. Published benchmarks show
-  Whisper-family models effectively fail on it: ~104% WER (Whisper
-  large-v2, FLEURS) and ~78% WER (Whisper API, Bengali leaderboard).
-- Saaras v3 reports ~19–20% WER on Indic benchmarks (IndicVoices / BRIDGE),
-  ahead of GPT-4o Transcribe, Gemini 3 Pro, Deepgram Nova-3 on Indic data.
-- One model handles `bn` + `en` + auto-detection.
-- Cloud API avoids GPU requirements and model downloads on the real path;
-  the Docker default path runs on mocks regardless.
+- The assignment places no scoring weight on API vs. self-hosted models;
+  either is acceptable if documented and runnable behind the adapter
+  interface.
+- faster-whisper is offline, free, and needs no API key or network on the
+  real path. This keeps credentials out of the repo and lets a reviewer
+  exercise the real adapter locally if they choose.
+- English transcription is well supported; auto-detection is available via
+  the model's language probabilities.
+- Bengali is the biggest open question. Published benchmarks suggest
+  Whisper-family models struggle on Bengali (~104% WER for large-v2 on
+  FLEURS, ~78% WER for the API on Bengali leaderboards), while Sarvam
+  reports ~19–20% WER on IndicVoices/BRIDGE. We will validate against our
+  own self-recorded Bengali clips and reference transcripts before deciding
+  whether to switch the default real adapter to Sarvam.
 
 ### Trade-offs
 
-- Real path requires network access and an API key (kept out of the repo).
-- REST endpoint caps audio at ~30 s; longer audio needs the Batch API.
-- Code-mixed Bengali–English reliability is "partial" per BRIDGE.
-- Disclosed, not hidden: see `docs/ENGINEERING_NOTES.md`.
+- Self-hosted model download and CPU inference. On the available CPU we will
+  default to a smaller model (e.g. `base` or `small`) for reasonable
+  latency; larger models can be configured via `WHISPER_MODEL_SIZE`.
+- Whisper's Bengali accuracy is unproven for this use case. The Sarvam
+  fallback is ready if validation fails.
+- Code-mixed Bengali–English reliability is expected to be partial with
+  either family.
+- Real path requires the model download; the Docker default path still runs
+  on mocks with no download.
 
 ---
 
