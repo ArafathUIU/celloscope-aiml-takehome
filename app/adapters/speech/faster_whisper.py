@@ -67,6 +67,7 @@ class FasterWhisperProvider:
         self,
         audio_bytes: bytes,
         language: str | None = None,
+        task: str = "transcribe",
     ) -> TranscriptionResult:
         """Transcribe audio using faster-whisper."""
         if not audio_bytes:
@@ -80,7 +81,10 @@ class FasterWhisperProvider:
             segments, info = self.model.transcribe(
                 tmp_path,
                 language=language,
+                task=task,
                 beam_size=5,
+                condition_on_previous_text=False,
+                word_timestamps=True,
             )
             segments = list(segments)
             transcript = self._segments_to_text(segments)

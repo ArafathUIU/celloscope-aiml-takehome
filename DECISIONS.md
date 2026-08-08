@@ -313,3 +313,54 @@ contains no meaningful speech.
 
 - Adds one response field, slightly increasing response size.
 - Consumers must check `no_speech` to handle silence explicitly.
+
+---
+
+## Decision 10 — Faster-Whisper model and decoding configuration for Bengali
+
+**Status:** DECIDED.
+
+### Problem
+
+The assignment requires Bengali/English speech transcription. Initial evaluation
+of faster-whisper `small` and `medium` produced Devanagari script for verified
+Bengali audio, failing the Bengali Unicode requirement. A verified Bengali
+fixture was then used to compare models and decoding options.
+
+### Options
+
+- **faster-whisper `small`** — fast, small (~464 MB), but outputs Devanagari
+  for Bengali audio.
+- **faster-whisper `medium`** — slower (~1.46 GB), somewhat better semantic
+  accuracy, still outputs Devanagari.
+- **faster-whisper `large-v3`** — slowest (~2.95 GB), but the only evaluated
+  Whisper model that produces Bengali Unicode script.
+- **Bengali-specific STT provider** — not evaluated; may be better for
+  production but requires additional integration.
+
+### Decision
+
+Use `faster-whisper large-v3` as the real speech provider. Explicitly set
+`condition_on_previous_text=False` and `word_timestamps=True` in the adapter's
+call to `WhisperModel.transcribe`.
+
+### Why
+
+- Controlled evaluation showed `large-v3` is the only evaluated model that
+  outputs Bengali Unicode characters.
+- With the default `condition_on_previous_text=True`, `large-v3` returned only
+  two segments and omitted the final Bengali sentence.
+- A controlled comparison with `condition_on_previous_text=False` recovered the
+  missing content; adding `word_timestamps=True` ensured the model split the
+  output into three segments so the complete third sentence was preserved.
+- English transcription and silence detection remain correct with this
+  configuration.
+
+### Trade-offs
+
+- `large-v3` is significantly larger and slower than `small`/`medium`.
+- First model load and transcription can take several minutes on CPU.
+- The transcript still contains minor spelling errors compared to the ground
+  truth, but the semantic content and Bengali script are present.
+- A dedicated Bengali STT provider may offer better accuracy and latency for
+  production use.
