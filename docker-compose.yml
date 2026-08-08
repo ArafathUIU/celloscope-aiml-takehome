@@ -6,10 +6,17 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - APP_NAME=Celloscope AI/ML Take Home
-      - APP_VERSION=0.1.0
-      - SERVICE_NAME=celloscope-ai
-      - DEBUG=false
-      - SPEECH_PROVIDER=mock
-      - OCR_PROVIDER=mock
-      - USE_MOCK_PROVIDERS=true
+      - APP_NAME=${APP_NAME:-Celloscope AI/ML Take Home}
+      - APP_VERSION=${APP_VERSION:-0.1.0}
+      - SERVICE_NAME=${SERVICE_NAME:-celloscope-ai}
+      - DEBUG=${DEBUG:-false}
+      - SPEECH_PROVIDER=${SPEECH_PROVIDER:-mock}
+      - OCR_PROVIDER=${OCR_PROVIDER:-mock}
+      - USE_MOCK_PROVIDERS=${USE_MOCK_PROVIDERS:-true}
+      - WHISPER_MODEL_SIZE=${WHISPER_MODEL_SIZE:-small}
+      - WHISPER_DEVICE=${WHISPER_DEVICE:-cpu}
+      - WHISPER_COMPUTE_TYPE=${WHISPER_COMPUTE_TYPE:-int8}
+    volumes:
+      - whisper-cache:/home/app/.cache/huggingface
+volumes:
+  whisper-cache:
