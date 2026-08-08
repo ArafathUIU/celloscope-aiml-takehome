@@ -1,0 +1,15 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_NAME=Celloscope AI/ML Take Home
+      - APP_VERSION=0.1.0
+      - SERVICE_NAME=celloscope-ai
+      - DEBUG=false
+      - SPEECH_PROVIDER=mock
+      - OCR_PROVIDER=mock
+      - USE_MOCK_PROVIDERS=true

@@ -4,8 +4,9 @@ Speech transcription (Bengali/English) and lab-report extraction service.
 
 ## Status
 
-- **Phase 1.1 completed:** repository initialized, layered project structure established, dependencies pinned via `uv`.
-- Later phases will add the API layer, service orchestration, provider adapters, tests, and Docker.
+- Repository initialized, layered project structure established, dependencies pinned via `uv`.
+- FastAPI application containerized with Docker and Docker Compose; default environment runs without credentials or model downloads.
+- Provider adapters, service orchestration, assignment endpoints, and additional tests are in progress.
 
 ## Stack
 
@@ -45,4 +46,25 @@ uv sync
 uv run pytest
 uv run ruff check .
 uv run mypy app
+```
+
+## Running with Docker
+
+The application can be started with Docker Compose. The default Compose
+environment explicitly uses the mock providers and requires no API credentials
+or AI model downloads.
+
+```bash
+docker compose up --build
+```
+
+The API is available at `http://localhost:8000`.
+
+- `GET /` — service metadata
+- `GET /health` — health check
+
+Stop the environment with:
+
+```bash
+docker compose down
 ```

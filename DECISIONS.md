@@ -168,3 +168,39 @@ several formats. A canonical form must be designed and documented.
 
 (Pending.) Will be recorded here with the exact canonical forms once
 designed. Anything unparseable is preserved verbatim, never guessed.
+
+---
+
+## Decision 6 — Docker development environment
+
+**Status:** DECIDED.
+
+### Problem
+
+Provide a reproducible runtime environment that satisfies the assignment's
+requirement that `docker compose up` on a clean clone runs the service without
+credentials, external services, or model downloads.
+
+### Decision
+
+Add a production-oriented `Dockerfile` and a simple `docker-compose.yml` now,
+while the application is still a small FastAPI foundation. The Compose file
+explicitly sets `SPEECH_PROVIDER=mock`, `OCR_PROVIDER=mock`, and
+`USE_MOCK_PROVIDERS=true` so the default container cannot accidentally invoke a
+real provider.
+
+### Why
+
+- The rubric weights "Runs cleanly — Docker, config, validation" at 10% and
+  explicitly rewards `docker compose up` working first try on a clean clone.
+- Introducing Docker before provider adapters guarantees the credential-free,
+  model-download-free path is designed in from the start, not bolted on later.
+- The explicit mock-provider environment in `docker-compose.yml` is safer than
+  relying on `.env` defaults, because it prevents a reviewer from accidentally
+  enabling a real provider in a container that has no keys.
+
+### Trade-offs
+
+- Slightly larger repository footprint (Dockerfile, compose file, .dockerignore).
+- Image size is not minimized to the last megabyte; the priority is correctness
+  and simplicity over a minimal multi-stage build.

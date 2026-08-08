@@ -1,0 +1,46 @@
+# Git
+.git/
+.gitignore
+
+# Virtual environments
+.venv/
+venv/
+
+# Environment / secrets
+.env
+.env.*
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Editors / IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# CI / repository metadata
+.github/
+
+# Documentation (not needed at runtime)
+*.md
+!README.md
+
+# Tests and test data (not needed at runtime)
+tests/
+testdata/
+
+# Build artifacts
+dist/
+build/
+
+# Assignment brief (not needed at runtime)
+*.pdf
