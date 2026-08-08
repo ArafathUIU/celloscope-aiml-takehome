@@ -14,6 +14,7 @@ COPY --chown=app:app pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-dev
 
 COPY --chown=app:app app ./app
+COPY --chown=app:app index.html ./index.html
 
 EXPOSE 8000
 

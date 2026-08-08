@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transcription Tester</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #d1d5db;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --radius: 8px;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 24px;
+      font-size: 1.5rem;
+      font-weight: 600;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 500;
+      font-size: 0.95rem;
+    }
+
+    input[type="file"],
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 0.95rem;
+      background: #fff;
+    }
+
+    input[type="file"] {
+      padding: 8px;
+    }
+
+    .file-meta {
+      margin-top: 12px;
+      padding: 12px;
+      background: #f9fafb;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .file-meta .filename {
+      color: var(--text);
+      font-weight: 500;
+      word-break: break-all;
+    }
+
+    audio {
+      width: 100%;
+      margin-top: 16px;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px 16px;
+      font-size: 1rem;
+      font-weight: 500;
+      color: #fff;
+      background: var(--primary);
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    button:disabled {
+      background: #93c5fd;
+      cursor: not-allowed;
+    }
+
+    .status {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: var(--radius);
+      font-size: 0.95rem;
+      display: none;
+    }
+
+    .status.visible {
+      display: block;
+    }
+
+    .status.loading {
+      background: #eff6ff;
+      color: var(--primary);
+    }
+
+    .status.error {
+      background: #fef2f2;
+      color: var(--error);
+    }
+
+    .status.warning {
+      background: #fffbeb;
+      color: var(--warning);
+    }
+
+    .result {
+      margin-top: 16px;
+    }
+
+    .result-card {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .result-card.no-speech {
+      background: #fffbeb;
+      border-color: #fcd34d;
+    }
+
+    .result-card h2 {
+      margin: 0 0 12px;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+
+    .result-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .result-row:last-child {
+      border-bottom: none;
+    }
+
+    .result-label {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .result-value {
+      color: var(--text);
+      text-align: right;
+      max-width: 60%;
+      word-break: break-word;
+    }
+
+    .transcript {
+      font-style: italic;
+      color: var(--text);
+    }
+
+    .no-speech-badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: var(--warning);
+      color: #fff;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    details {
+      margin-top: 20px;
+    }
+
+    summary {
+      font-weight: 500;
+      cursor: pointer;
+      color: var(--primary);
+    }
+
+    pre {
+      background: #111827;
+      color: #f3f4f6;
+      padding: 16px;
+      border-radius: var(--radius);
+      overflow-x: auto;
+      font-size: 0.85rem;
+      margin-top: 12px;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Transcription Tester</h1>
+
+    <div class="card">
+      <div class="form-group">
+        <label for="audio-input">Upload audio</label>
+        <input
+          id="audio-input"
+          type="file"
+          accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav"
+        >
+        <div id="file-meta" class="file-meta" style="display: none;">
+          <div id="filename" class="filename"></div>
+          <div id="file-size"></div>
+          <div id="file-type"></div>
+        </div>
+        <audio id="audio-preview" controls style="display: none;"></audio>
+      </div>
+
+      <div class="form-group">
+        <label for="language">Language</label>
+        <select id="language">
+          <option value="">Auto</option>
+          <option value="en">English</option>
+          <option value="bn">Bengali</option>
+        </select>
+      </div>
+
+      <button id="transcribe-btn" type="button">Transcribe</button>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div id="result-card" class="card result" style="display: none;">
+      <div id="result-body" class="result-card">
+        <h2>Result</h2>
+        <div class="result-row">
+          <span class="result-label">Transcript</span>
+          <span id="res-transcript" class="result-value transcript"></span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Language</span>
+          <span id="res-language" class="result-value"></span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Duration</span>
+          <span id="res-duration" class="result-value"></span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Provider</span>
+          <span id="res-provider" class="result-value"></span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">No Speech</span>
+          <span id="res-no-speech" class="result-value"></span>
+        </div>
+      </div>
+
+      <details>
+        <summary>Raw API Response</summary>
+        <pre id="raw-response"></pre>
+      </details>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE_URL = "http://localhost:8000";
+    const TRANSCRIBE_URL = `${API_BASE_URL}/api/v1/transcribe`;
+
+    const audioInput = document.getElementById("audio-input");
+    const fileMeta = document.getElementById("file-meta");
+    const filenameEl = document.getElementById("filename");
+    const fileSizeEl = document.getElementById("file-size");
+    const fileTypeEl = document.getElementById("file-type");
+    const audioPreview = document.getElementById("audio-preview");
+    const languageSelect = document.getElementById("language");
+    const transcribeBtn = document.getElementById("transcribe-btn");
+    const statusEl = document.getElementById("status");
+    const resultCard = document.getElementById("result-card");
+    const resultBody = document.getElementById("result-body");
+    const resTranscript = document.getElementById("res-transcript");
+    const resLanguage = document.getElementById("res-language");
+    const resDuration = document.getElementById("res-duration");
+    const resProvider = document.getElementById("res-provider");
+    const resNoSpeech = document.getElementById("res-no-speech");
+    const rawResponse = document.getElementById("raw-response");
+
+    let audioObjectUrl = null;
+    let selectedFile = null;
+
+    function formatBytes(bytes) {
+      if (bytes === 0) return "0 B";
+      const units = ["B", "KB", "MB", "GB"];
+      const i = Math.floor(Math.log(bytes) / Math.log(1024));
+      return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${units[i]}`;
+    }
+
+    function showStatus(message, type) {
+      statusEl.textContent = message;
+      statusEl.className = `status visible ${type}`;
+    }
+
+    function hideStatus() {
+      statusEl.className = "status";
+    }
+
+    function resetResult() {
+      resultCard.style.display = "none";
+      resultBody.classList.remove("no-speech");
+      rawResponse.textContent = "";
+    }
+
+    function isSupportedFile(file) {
+      if (!file) return false;
+      const name = file.name.toLowerCase();
+      const type = (file.type || "").toLowerCase();
+      const supportedTypes = ["audio/mpeg", "audio/wav", "audio/x-wav"];
+      const supportedExts = [".mp3", ".wav"];
+      const extOk = supportedExts.some((ext) => name.endsWith(ext));
+      const typeOk = supportedTypes.includes(type);
+      return extOk || typeOk;
+    }
+
+    audioInput.addEventListener("change", () => {
+      resetResult();
+      hideStatus();
+
+      if (audioObjectUrl) {
+        URL.revokeObjectURL(audioObjectUrl);
+        audioObjectUrl = null;
+      }
+
+      const file = audioInput.files[0];
+      selectedFile = file;
+
+      if (!file) {
+        fileMeta.style.display = "none";
+        audioPreview.style.display = "none";
+        return;
+      }
+
+      filenameEl.textContent = file.name;
+      fileSizeEl.textContent = `Size: ${formatBytes(file.size)}`;
+      fileTypeEl.textContent = `Type: ${file.type || "unknown"}`;
+      fileMeta.style.display = "block";
+
+      if (!isSupportedFile(file)) {
+        showStatus("Invalid file. Please select an MP3 or WAV audio file.", "warning");
+        audioPreview.style.display = "none";
+        selectedFile = null;
+        return;
+      }
+
+      if (file.size === 0) {
+        showStatus("Selected file is empty.", "warning");
+        audioPreview.style.display = "none";
+        selectedFile = null;
+        return;
+      }
+
+      audioObjectUrl = URL.createObjectURL(file);
+      audioPreview.src = audioObjectUrl;
+      audioPreview.style.display = "block";
+    });
+
+    transcribeBtn.addEventListener("click", async () => {
+      resetResult();
+      hideStatus();
+
+      const file = selectedFile;
+      if (!file) {
+        showStatus("No file selected. Please choose an MP3 or WAV file.", "warning");
+        return;
+      }
+
+      if (!isSupportedFile(file)) {
+        showStatus("Invalid file. Please select an MP3 or WAV audio file.", "warning");
+        return;
+      }
+
+      if (file.size === 0) {
+        showStatus("Selected file is empty.", "warning");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("audio", file);
+
+      const language = languageSelect.value;
+      if (language) {
+        formData.append("language", language);
+      }
+
+      transcribeBtn.disabled = true;
+      showStatus("Transcribing...", "loading");
+
+      try {
+        const response = await fetch(TRANSCRIBE_URL, {
+          method: "POST",
+          body: formData,
+        });
+
+        let data;
+        const contentType = response.headers.get("content-type") || "";
+        if (contentType.includes("application/json")) {
+          data = await response.json();
+        } else {
+          const text = await response.text();
+          data = { detail: text || `Unexpected response (HTTP ${response.status})` };
+        }
+
+        if (!response.ok) {
+          const detail = data.detail || data.message || `Request failed (HTTP ${response.status})`;
+          showStatus(detail, "error");
+          rawResponse.textContent = JSON.stringify(data, null, 2);
+          resultCard.style.display = "block";
+          return;
+        }
+
+        const noSpeech = data.no_speech === true;
+        resultBody.classList.toggle("no-speech", noSpeech);
+        resTranscript.textContent = data.transcript || "(empty)";
+        resLanguage.textContent = data.language || "auto";
+        resDuration.textContent = typeof data.duration === "number" ? `${data.duration.toFixed(2)} seconds` : `${data.duration}`;
+        resProvider.textContent = data.provider || "—";
+        resNoSpeech.innerHTML = noSpeech
+          ? '<span class="no-speech-badge">Yes — No speech detected</span>'
+          : "No";
+
+        rawResponse.textContent = JSON.stringify(data, null, 2);
+        resultCard.style.display = "block";
+        showStatus(noSpeech ? "No speech detected (HTTP 200)" : "Transcription successful", "loading");
+      } catch (err) {
+        if (err.name === "TypeError" || err.name === "NetworkError" || err.message.includes("fetch")) {
+          showStatus("Backend unavailable. Make sure FastAPI is running at " + API_BASE_URL, "error");
+        } else {
+          showStatus("Request failed: " + err.message, "error");
+        }
+      } finally {
+        transcribeBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

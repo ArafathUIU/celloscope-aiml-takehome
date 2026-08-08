@@ -1,6 +1,9 @@
 """FastAPI application bootstrap."""
 
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 
 from app.api.routes import transcription
 from app.core.config import settings
@@ -12,6 +15,9 @@ app = FastAPI(
 )
 
 app.include_router(transcription.router)
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+TEST_UI_PATH = PROJECT_ROOT / "index.html"
 
 
 @app.get("/")
@@ -28,3 +34,9 @@ def read_root() -> dict[str, str]:
 def health() -> dict[str, str]:
     """Health check endpoint."""
     return {"status": "healthy"}
+
+
+@app.get("/ui", response_class=FileResponse, include_in_schema=False)
+def test_ui() -> FileResponse:
+    """Serve the developer transcription test UI."""
+    return FileResponse(TEST_UI_PATH, media_type="text/html")
