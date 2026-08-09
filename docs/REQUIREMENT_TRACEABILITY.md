@@ -20,9 +20,9 @@ table is updated throughout development.
 | 13 | Docker on mocks from a clean clone, no creds/model download | `Dockerfile`, `docker-compose.yml` | Done |
 | 14 | Targeted tests (normaliser, validation, integration per endpoint) | `tests/services/test_normalization.py`, `tests/services/test_extraction.py`, `tests/api/test_document.py`, `tests/api/test_transcription.py` | Done |
 | 15 | Typed settings object via env vars, no secrets | `app/core/config.py` | Done |
-| 16 | Git history: small, single-purpose, unsquashed commits | repo history | In progress — maintained throughout development |
-| 17 | README (run, architecture, normalisation, test data, limitations) | `README.md` | In progress — final pass in docs milestone |
-| 18 | DECISIONS.md (3-5 consequential choices, incl. model choice) | `DECISIONS.md` | In progress |
+| 16 | Git history: small, single-purpose, unsquashed commits | repo history | Done — unsquashed micro-commits throughout; see `git log` |
+| 17 | README (run, architecture, normalisation, test data, limitations) | `README.md` | Done |
+| 18 | DECISIONS.md (3-5 consequential choices, incl. model choice) | `DECISIONS.md` | Done |
 | 19 | Self-sourced test data with provenance + reference transcripts | `testdata/audio/`, `testdata/transcripts/`, `testdata/documents/`, `testdata/preprocessing/` | Done |
 | 20 | Speech provider abstraction | `app/adapters/speech/base.py` | Done |
 | 21 | Real speech provider | `app/adapters/speech/faster_whisper.py` | Done |

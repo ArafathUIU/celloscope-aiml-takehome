@@ -1,7 +1,8 @@
 # Architecture
 
-> **Status:** Transcription service implemented. OCR service and API routes
-> are still pending.
+> **Status:** Transcription service, document ingestion, OCR preprocessing,
+> and lab-report extraction are implemented. Mock and real provider adapters
+> (faster-whisper, PaddleOCR) are both available behind the provider protocols.
 
 ## Goal
 
