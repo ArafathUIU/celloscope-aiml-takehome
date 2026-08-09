@@ -91,14 +91,14 @@ PaddleOCR (self-hosted open source).
 
 ### Trade-offs
 
-- ~500 MB model download — kept off the default `docker compose` path;
-  real adapters activate via `.env`.
-- `paddleocr` and `paddlepaddle` are not included in the default dependency set
-  because their dependency tree conflicts with the locked environment
-  (PaddlePaddle requires `numpy<2.4`, the project pins `numpy 2.4`; paddlex
-  pulls `opencv-contrib-python` instead of the `opencv-python-headless` used by
-  the preprocessing layer). The PaddleOCR adapter lazy-imports the library and
-  the README documents manual installation.
+- ~185 MB model download — happens lazily on the first OCR request, kept off
+  the default `docker compose` path (mock providers are the default); real
+  adapters activate via `.env` or `docker-compose` environment overrides.
+- `paddleocr`, `paddlepaddle`, and `paddlex` are part of the default dependency
+  set so the real OCR path works from a clean clone inside Docker without
+  manual installation. Their dependency conflict with the headless OpenCV
+  stack is resolved at build time; see **Decision 14** for what was rejected
+  and why.
 - The adapter targets the **PaddleOCR 3.x** API (`use_textline_orientation`,
   `predict`). PaddleOCR 2.x is not supported: it requires `numpy<2` and cannot
   coexist with the faster-whisper stack in a single virtualenv. CPU inference
@@ -190,6 +190,17 @@ several formats. A canonical form must be designed and documented.
   otherwise the raw date string is preserved.
 - Anything that cannot be confidently parsed is preserved verbatim, never
   guessed.
+
+### Requirement ambiguity — "every result must include a numeric value"
+
+The brief states that every result must include a numeric value while also
+stating that anything not confidently parseable must be preserved verbatim and
+never guessed at. These two rules conflict for qualitative lab tests (e.g. a
+blood-group row such as `B+`). We treat the **verbatim-preservation rule as
+the stronger constraint**: results are numeric (`float`) whenever the value is
+confidently parseable, and preserved verbatim otherwise — we never invent a
+number to satisfy the numeric rule. This trade-off is surfaced here rather
+than hidden.
 
 ---
 
@@ -541,3 +552,60 @@ The assignment PDF specifies English-language lab reports. The implementation
 keeps raw OCR text verbatim, so any non-English text present in the source is
 preserved unchanged. The structured schema itself uses English field names as
 required by the assignment.
+
+---
+
+## Decision 14 — PaddleOCR in the default dependency set via a headless-OpenCV patch
+
+**Status:** DECIDED.
+
+### Problem
+
+The real OCR path must work from a clean clone (`docker compose up` with
+`OCR_PROVIDER=paddleocr`) without manual installation. But paddlex's OCR
+pipeline gate requires the `opencv-contrib-python` distribution, while this
+project needs `opencv-python-headless` for a GUI-free server image. The two
+distributions cannot coexist in one environment: both install a top-level
+`cv2` module, and the last-installed wheel silently shadows the other.
+
+### Options
+
+- **Install `opencv-contrib-python` and drop headless.** Rejected: it drags in
+  GUI runtime libraries (libGL, GTK/Qt) into the server image, breaks the
+  "runs on someone else's machine" promise, and still shadows the headless
+  build used by the preprocessing layer.
+- **Keep paddle out of the default deps; require manual `uv pip install`.**
+  Rejected: it breaks the clean-clone Docker story for the real OCR path and
+  contradicts the "real adapters activate via `.env`" claim.
+- **Ship paddle in default deps and patch the PaddleX availability gate.**
+  Chosen.
+
+### Decision
+
+- Add `paddleocr`, `paddlepaddle`, and `paddlex` to the project dependencies
+  and declare `[tool.uv] exclude-dependencies = ["opencv-contrib-python"]` so
+  uv's resolver never installs a second OpenCV distribution.
+- Patch paddlex's `deps` module at Docker build time so its OCR availability
+  check treats `opencv-python-headless` as satisfying the
+  `opencv-contrib-python` requirement (both provide the same `cv2` module).
+  The patch is a small, pinned source transformation guarded by an assertion
+  so it fails loudly if the paddlex layout ever changes.
+
+### Why
+
+- Keeps the default `docker compose up` path mock-only (no downloads, no
+  credentials) while making the real OCR path a one-line configuration change
+  on a clean clone.
+- Avoids shipping GUI libraries and a shadowed `cv2` into the runtime image.
+- The `opencv-python-headless` wheel provides the identical `cv2` API surface
+  used by preprocessing and by PaddleOCR inference, so the substitution is
+  functionally transparent.
+
+### Trade-offs
+
+- The build-time patch is version-sensitive: if a future paddlex release
+  changes the gate, the assertion in the Dockerfile `RUN` step fails and the
+  patch must be updated before the image builds.
+- PaddleOCR model weights (~185 MB) are downloaded on the first real OCR
+  request and cached under `~/.paddlex` (a named Docker volume in Compose), so
+  first request after a clean build is slower than the mock path.
