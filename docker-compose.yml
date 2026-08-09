@@ -17,6 +17,8 @@ services:
       - WHISPER_DEVICE=${WHISPER_DEVICE:-cpu}
       - WHISPER_COMPUTE_TYPE=${WHISPER_COMPUTE_TYPE:-int8}
     volumes:
-      - whisper-cache:/home/app/.cache/huggingface
+      - whisper-cache:/app/.cache/huggingface
+      - paddle-cache:/app/.paddlex
 volumes:
   whisper-cache:
+  paddle-cache:
