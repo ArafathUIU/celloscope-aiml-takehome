@@ -48,6 +48,37 @@ docs/             engineering documentation
 - `docs/ARCHITECTURE.md` — layered architecture description.
 - `docs/REQUIREMENT_TRACEABILITY.md` — mapping of assignment requirements to implementation.
 
+## Architecture
+
+```text
+                         Client
+                           |
+                           v
+                    +-------------+
+                    |   FastAPI   |
+                    |     API     |
+                    +-------------+
+                       /       \
+                      /         \
+                     v           v
+              Transcription   Documents
+                   |              |
+                   v              v
+            faster-whisper    Preprocessing
+                   |              |
+                   |              v
+                   |          PaddleOCR
+                   |              |
+                   |              v
+                   |      Deterministic
+                   |       Extraction
+                   |              |
+                   +------+-------+
+                          |
+                          v
+                    Structured JSON
+```
+
 ## How to run
 
 There are two ways to run the service: **mock mode** (default, no downloads or
