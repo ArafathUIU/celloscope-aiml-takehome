@@ -25,7 +25,7 @@ class DocumentIngestionResponse(BaseModel):
         description="Ingestion status; 'validated' means accepted and ready for OCR",
     )
     message: str = Field(
-        default="Document accepted. OCR processing is implemented in subsequent phases.",
+        default="Document accepted.",
         description="Human-readable status message",
     )
     ingested_at: datetime = Field(..., description="UTC timestamp when the document was ingested")

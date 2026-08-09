@@ -1,13 +1,12 @@
 """PaddleOCR provider adapter.
 
-Requires ``paddleocr`` 3.x and ``paddlepaddle`` 3.x, which are intentionally
-not part of the default dependency set (their dependency tree conflicts with
-the project's locked environment). Install them separately when the real OCR
-path is enabled (``OCR_PROVIDER=paddleocr``):
+Uses the PaddleOCR 3.x API. ``paddleocr``, ``paddlepaddle``, and ``paddlex``
+are part of the default dependency set (see DECISIONS.md, Decision 14), so no
+manual installation is needed; the adapter lazy-imports the engine so that
+importing this module does not require PaddleOCR and building the Docker image
+does not download models.
 
-    uv pip install "paddleocr>=3,<4" "paddlepaddle>=3"
-
-This adapter targets the PaddleOCR 3.x API: ``PaddleOCR`` accepts
+The engine targets the PaddleOCR 3.x API: ``PaddleOCR`` accepts
 ``use_textline_orientation`` (the 2.x ``use_angle_cls`` was deprecated) and
 inference runs through ``predict`` instead of ``ocr``. Model weights are
 downloaded automatically on first use into ``~/.paddlex/official_models``.

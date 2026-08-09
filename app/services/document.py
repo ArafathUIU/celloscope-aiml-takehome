@@ -1,7 +1,7 @@
 """Document ingestion service.
 
-Phase 3.1 implements ingestion and validation only. OCR processing is
-intentionally out of scope and will be provided by an adapter in a later phase.
+Phase 3.1 implements ingestion and validation; structured extraction is
+handled separately by ``ExtractionService`` (see ``app/services/extraction.py``).
 """
 
 import logging
