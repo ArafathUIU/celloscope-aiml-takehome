@@ -243,13 +243,33 @@ REAL_LAB_REPORT_OCR_MARKERS = [
     "Sugar Random",
 ]
 
+# Expected structured extraction for the clinically important rows of the real
+# fixture: test name -> (value, unit, reference range). The test name is
+# matched case-insensitively; units/ranges that OCR reads inconsistently (e.g.
+# the RBC unit cell) are omitted so the test checks stable clinical fields.
+REAL_LAB_REPORT_EXPECTED: dict[str, tuple[float, str | None, str]] = {
+    "hemoglobin(hb)": (11.3, "g/dL", "11.50-16.00"),
+    "total rbcs": (3.98, None, "4.00-6.00"),
+    "hct": (31.0, "%", "36.00-46.00"),
+    "mcv": (78.0, None, "73.00-93.00"),
+    "mch": (28.4, "pg", "27.00- 32.00"),
+    "mchc": (36.4, "g/dL", "31.00-35.00"),
+    "platelet count": (406.0, None, "150.00-400.00"),
+    "wbc (tlc)": (11.4, None, "4.00-11.00"),
+    "neutrophils": (63.0, "%", "40.00-75.00"),
+    "lymphocytes": (30.0, "%", "20.00-50.00"),
+    "monocytes": (5.0, "%", "2.00- 10.00"),
+    "eosinophils": (2.0, "%", "1.00-6.00"),
+    "sugar random": (74.0, "mg/dL", "70.00-160.00"),
+}
+
 
 @pytest.mark.integration
 @pytest.mark.anyio
-async def test_real_paddleocr_detects_real_lab_report_content(
+async def test_real_paddleocr_extracts_real_lab_report_structured(
     real_lab_report_bytes: bytes,
 ) -> None:
-    """Real pipeline on the real lab report: document -> PaddleOCR.
+    """Real pipeline on the real lab report: document -> PaddleOCR -> extractor.
 
     Skipped gracefully when PaddleOCR is not installed. Runs the pipeline the
     same way the app is actually configured (``build_extraction_service`` with
@@ -258,9 +278,9 @@ async def test_real_paddleocr_detects_real_lab_report_content(
     by default. Enabling it degrades OCR on this photographed report, so the
     test intentionally matches the production configuration.
 
-    Verifies that the raw PaddleOCR output contains the key patient and
-    haematology content. This test intentionally does NOT assert the structured
-    extraction, whose downstream parsing is a separate concern.
+    Verifies the structured report contains every clinically important row of
+    the haematology and blood-glucose panels, with the correct value, unit,
+    and reference range.
     """
     paddleocr = pytest.importorskip("paddleocr")
     _ = paddleocr
@@ -280,3 +300,22 @@ async def test_real_paddleocr_detects_real_lab_report_content(
 
     missing = [marker for marker in REAL_LAB_REPORT_OCR_MARKERS if marker not in result.raw_text]
     assert not missing, f"PaddleOCR missed expected content: {missing}"
+
+    assert result.report.meta.patient_name == "MRS FOUZIA YASMIN"
+    assert result.report.meta.age == 32
+    assert result.report.meta.sex == "Female"
+    assert result.report.meta.reference_no == "30-102018-32464"
+    assert result.report.meta.report_name == "HEMATOLOGY REPORT"
+
+    by_name = {(res.test_name or "").lower(): res for res in result.report.results}
+    assert len(by_name) == len(result.report.results), "duplicate test names extracted"
+
+    missing_tests = [name for name in REAL_LAB_REPORT_EXPECTED if name not in by_name]
+    assert not missing_tests, f"missing structured results: {missing_tests}"
+
+    for name, (expected_value, expected_unit, expected_range) in REAL_LAB_REPORT_EXPECTED.items():
+        res = by_name[name]
+        assert res.value == pytest.approx(expected_value, rel=0.05), name
+        if expected_unit is not None:
+            assert res.unit == expected_unit, name
+        assert res.reference_range == expected_range, name

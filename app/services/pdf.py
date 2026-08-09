@@ -51,7 +51,8 @@ def pdf_to_images(pdf_bytes: bytes, dpi: int = DEFAULT_RENDER_DPI) -> list[np.nd
 
     try:
         pages: list[np.ndarray] = []
-        for page in document:
+        for page_index in range(document.page_count):
+            page = document.load_page(page_index)
             matrix = pymupdf.Matrix(dpi / 72.0, dpi / 72.0)
             pixmap = page.get_pixmap(matrix=matrix, colorspace=pymupdf.csRGB)
             image = np.frombuffer(pixmap.samples, dtype=np.uint8).reshape(

@@ -247,3 +247,88 @@ async def test_clean_fixture_text_extracts_full_report(
     assert rbc.test_name == "RBC Count"
     assert rbc.value == pytest.approx(4.5)
     assert rbc.unit == "million/uL"
+
+
+def _box(left: float, top: float, right: float, bottom: float) -> list[list[float]]:
+    return [
+        [left, top],
+        [right, top],
+        [right, bottom],
+        [left, bottom],
+    ]
+
+
+@pytest.mark.anyio
+async def test_table_rows_with_short_tokens_are_extracted(
+    extractor: DeterministicLabReportExtractor,
+) -> None:
+    """Two-character values and single-character units must not be dropped.
+
+    Regression test: the table parser previously discarded every OCR line
+    shorter than three characters, silently removing the value/unit cells
+    (``63``, ``%``, ``05``...) of differential rows in real reports.
+    """
+    lines = [
+        OCRLine(text="Neutrophils", box=_box(0, 0, 120, 18)),
+        OCRLine(text="40.00-75.00", box=_box(213, 2, 330, 16)),
+        OCRLine(text="%", box=_box(328, 0, 340, 15)),
+        OCRLine(text="63", box=_box(445, 1, 470, 19)),
+        OCRLine(text="Lymphocytes", box=_box(0, 21, 110, 39)),
+        OCRLine(text="20.00-50.00", box=_box(213, 23, 330, 37)),
+        OCRLine(text="%", box=_box(328, 21, 340, 36)),
+        OCRLine(text="30", box=_box(445, 22, 470, 40)),
+        OCRLine(text="Monocytes", box=_box(0, 42, 110, 60)),
+        OCRLine(text="2.00- 10.00", box=_box(213, 44, 330, 58)),
+        OCRLine(text="%", box=_box(328, 42, 340, 57)),
+        OCRLine(text="05", box=_box(445, 43, 470, 61)),
+    ]
+    ocr = OCRResult(raw_text="", lines=lines, provider="mock")
+
+    result = await extractor.extract(ocr)
+
+    by_name = {(res.test_name or "").lower(): res for res in result.report.results}
+    assert by_name["neutrophils"].value == pytest.approx(63.0)
+    assert by_name["neutrophils"].unit == "%"
+    assert by_name["neutrophils"].reference_range == "40.00-75.00"
+    assert by_name["lymphocytes"].value == pytest.approx(30.0)
+    assert by_name["lymphocytes"].unit == "%"
+    assert by_name["monocytes"].value == pytest.approx(5.0)
+    assert by_name["monocytes"].reference_range == "2.00- 10.00"
+
+
+@pytest.mark.anyio
+async def test_phone_number_line_is_not_a_test_result(
+    extractor: DeterministicLabReportExtractor,
+) -> None:
+    raw_text = (
+        "Patient Name: Md. Rahim\n"
+        "Hemoglobin: 13.2 g/dL\n"
+        "Tel: 042-37498557,37498293 Fax: 042-37498550\n"
+    )
+    ocr = OCRResult(
+        raw_text=raw_text,
+        lines=[OCRLine(text=line) for line in raw_text.splitlines()],
+        provider="mock",
+    )
+
+    result = await extractor.extract(ocr)
+
+    assert len(result.report.results) == 1
+    assert result.report.results[0].test_name == "Hemoglobin"
+
+
+@pytest.mark.anyio
+async def test_identifier_and_date_lines_are_not_test_results(
+    extractor: DeterministicLabReportExtractor,
+) -> None:
+    raw_text = "OPD-1\n30-Oct-2018 11:08 pm\nHemoglobin: 13.2 g/dL\n"
+    ocr = OCRResult(
+        raw_text=raw_text,
+        lines=[OCRLine(text=line) for line in raw_text.splitlines()],
+        provider="mock",
+    )
+
+    result = await extractor.extract(ocr)
+
+    assert len(result.report.results) == 1
+    assert result.report.results[0].test_name == "Hemoglobin"
