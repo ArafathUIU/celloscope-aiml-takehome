@@ -51,6 +51,17 @@ def lab_report_pdf_bytes() -> bytes:
     return path.read_bytes()
 
 
+@pytest.fixture
+def real_lab_report_bytes() -> bytes:
+    path = (
+        Path(__file__).parent.parent.parent
+        / "testdata"
+        / "documents"
+        / "real_lab_report.png"
+    )
+    return path.read_bytes()
+
+
 def _mock_service(preprocess: bool = False) -> ExtractionService:
     return ExtractionService(
         ocr_provider=MockOCRProvider(raw_lines=CLEAN_OCR_LINES),
@@ -208,3 +219,64 @@ async def test_real_paddleocr_pipeline_with_preprocessing(clean_image_bytes: byt
     assert result.report.meta.patient_name == "Test Patient"
     assert result.report.meta.age == 45
     assert len(result.report.results) == 2
+
+
+# Real-world lab-report fixture: F.H. Lab haematology + blood glucose report.
+# OCR (PaddleOCR 3.x) reads this image very accurately; the assertions below
+# verify that the important content is actually detected in the raw OCR text.
+REAL_LAB_REPORT_OCR_MARKERS = [
+    "MRS FOUZIA YASMIN",
+    "Age / Sex",
+    "32 Year(s)/Female",
+    "Hemoglobin(HB)",
+    "Total RBCs",
+    "HCT",
+    "MCV",
+    "MCH",
+    "MCHC",
+    "Platelet Count",
+    "WBC (TLC)",
+    "Neutrophils",
+    "Lymphocytes",
+    "Monocytes",
+    "Eosinophils",
+    "Sugar Random",
+]
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_real_paddleocr_detects_real_lab_report_content(
+    real_lab_report_bytes: bytes,
+) -> None:
+    """Real pipeline on the real lab report: document -> PaddleOCR.
+
+    Skipped gracefully when PaddleOCR is not installed. Runs the pipeline the
+    same way the app is actually configured (``build_extraction_service`` with
+    ``OCR_PROVIDER=paddleocr``): PaddleOCR 3.x applies its own document
+    preprocessing, so the deterministic deskew/adaptive-threshold stage is off
+    by default. Enabling it degrades OCR on this photographed report, so the
+    test intentionally matches the production configuration.
+
+    Verifies that the raw PaddleOCR output contains the key patient and
+    haematology content. This test intentionally does NOT assert the structured
+    extraction, whose downstream parsing is a separate concern.
+    """
+    paddleocr = pytest.importorskip("paddleocr")
+    _ = paddleocr
+
+    from app.adapters.ocr.paddle_ocr import PaddleOCRProvider
+
+    service = ExtractionService(
+        ocr_provider=PaddleOCRProvider(show_log=False),
+        extractor=DeterministicLabReportExtractor(),
+        preprocess=False,
+    )
+
+    result = await service.extract(real_lab_report_bytes)
+
+    assert isinstance(result.raw_text, str)
+    assert result.raw_text, "PaddleOCR returned no text for the real lab report"
+
+    missing = [marker for marker in REAL_LAB_REPORT_OCR_MARKERS if marker not in result.raw_text]
+    assert not missing, f"PaddleOCR missed expected content: {missing}"
