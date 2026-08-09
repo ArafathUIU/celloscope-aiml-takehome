@@ -161,6 +161,16 @@ Supported languages are `en` and `bn`; omit `language` to let the provider
 auto-detect. Audio files are limited to 25 MB by default and must be a common
 audio format (e.g. wav, mp3, m4a, ogg, webm, flac).
 
+**Integration verification status:** the real provider path is exercised by
+`uv run pytest -m integration`. In the latest run this covered the real
+faster-whisper adapter (model load + silence/noise/English/Bengali/speech-with-
+silence transcription through the API) and the real PaddleOCR adapter (image,
+PDF, preprocessing, and real-lab-report extraction). The integration tests
+pin `WHISPER_MODEL_SIZE=tiny` to keep the suite fast; the documented `large-v3`
+default (~2.95 GB download, slow CPU inference) was validated during
+development (see `DECISIONS.md`, Decision 10) but was not re-downloaded in the
+final pass to avoid the multi-gigabyte download and long CPU run.
+
 ### No-speech behavior
 
 Valid audio that contains only silence or ambient noise returns HTTP 200 with
