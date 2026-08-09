@@ -5,6 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
+from app.api.schemas.error import ErrorResponse
 from app.api.schemas.transcription import SupportedLanguage, TranscriptionResponse
 from app.core.config import settings
 from app.core.exceptions import ProviderError
@@ -50,9 +51,52 @@ def get_transcription_service() -> TranscriptionService:
     return TranscriptionService(provider)
 
 
-@router.post("/transcribe", response_model=TranscriptionResponse)
+@router.post(
+    "/transcribe",
+    response_model=TranscriptionResponse,
+    summary="Transcribe an audio file",
+    description=(
+        "Transcribe an uploaded audio file.\n\n"
+        "**Supported audio formats:** WAV, MP3, M4A, MP4, OGG, WEBM, FLAC.\n\n"
+        "**Size limit:** files must not exceed 25 MB.\n\n"
+        "**Language:** pass `en` or `bn` as a hint, or omit the field to "
+        "auto-detect the language.\n\n"
+        "**No-speech behavior:** if the audio contains no meaningful speech, "
+        "the endpoint still returns `200` with an empty `transcript` and "
+        "`no_speech=true`."
+    ),
+    responses={
+        status.HTTP_200_OK: {
+            "model": TranscriptionResponse,
+            "description": "Successful transcription",
+        },
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ErrorResponse,
+            "description": (
+                "Unsupported audio format or empty audio file. The `detail` "
+                "field explains the specific validation failure."
+            ),
+        },
+        status.HTTP_413_CONTENT_TOO_LARGE: {
+            "model": ErrorResponse,
+            "description": "Audio file exceeds the 25 MB size limit.",
+        },
+        status.HTTP_500_INTERNAL_SERVER_ERROR: {
+            "model": ErrorResponse,
+            "description": "The transcription provider is unavailable or failed.",
+        },
+    },
+)
 async def transcribe_audio(
-    audio: Annotated[UploadFile, File(description="Audio file to transcribe")],
+    audio: Annotated[
+        UploadFile,
+        File(
+            description=(
+                "Audio file to transcribe. Supported formats: WAV, MP3, M4A, "
+                "MP4, OGG, WEBM, FLAC. Maximum size 25 MB."
+            )
+        ),
+    ],
     service: Annotated[TranscriptionService, Depends(get_transcription_service)],
     language: Annotated[
         SupportedLanguage | None,

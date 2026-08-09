@@ -2,15 +2,18 @@
 
 Speech transcription (Bengali/English) and lab-report extraction service.
 
-## Status
+## Overview
 
-- Repository initialized, layered project structure established, dependencies pinned via `uv`.
-- FastAPI application containerized with Docker and Docker Compose; default environment runs without credentials or model downloads.
-- Speech transcription pipeline implemented with mock and faster-whisper providers, no-speech handling, and self-sourced test fixtures.
-- Document ingestion and validation (Phase 3.1) implemented.
-- OCR-specific image preprocessing and augmentation (Phase 3.2) implemented.
-- Lab-report extraction endpoint (Phase 3.3) implemented with deterministic parser, value/unit normalisation, and raw OCR preservation.
-- Real OCR provider (PaddleOCR) implemented behind the provider adapter; part of the default dependency set but kept off the default compose path (mock is the default run mode).
+- FastAPI application containerized with Docker and Docker Compose; the default
+  environment runs without credentials or model downloads.
+- Speech transcription pipeline with mock and faster-whisper providers,
+  no-speech handling, and self-sourced test fixtures.
+- Document ingestion and validation.
+- Image preprocessing and augmentation for OCR.
+- Lab-report extraction with a deterministic parser, value/unit normalisation,
+  and raw OCR preservation.
+- Real OCR provider (PaddleOCR) behind a provider adapter; the mock provider is
+  the default run mode.
 
 ## Stack
 
@@ -45,30 +48,15 @@ docs/             engineering documentation
 - `docs/ARCHITECTURE.md` — layered architecture description.
 - `docs/REQUIREMENT_TRACEABILITY.md` — mapping of assignment requirements to implementation.
 
-## Development
+## How to run
 
-```bash
-uv sync
-uv run pytest
-uv run pytest --cov
-uv run ruff check .
-uv run mypy .
-```
+There are two ways to run the service: **mock mode** (default, no downloads or
+credentials) and **real-provider mode** (PaddleOCR / faster-whisper, downloads
+model weights on first use). Both are driven by Docker Compose.
 
-Run optional integration tests (may download models):
+### 1. Mock mode (default — recommended for quick start)
 
-```bash
-uv run pytest -m integration
-```
-
-## Running with Docker
-
-The application can be started with Docker Compose. Two modes are supported:
-
-### 1. Default / mock mode (no model download, no credentials)
-
-This is the recommended mode for reviewers and clean-clone verification. It
-uses deterministic mock providers and requires no API keys or AI model
+Uses deterministic mock providers and requires no API keys or AI model
 downloads.
 
 ```bash
@@ -77,34 +65,9 @@ docker compose up --build
 
 The API is available at `http://localhost:8000`.
 
-- `GET /` — service metadata
-- `GET /health` — health check
-- `GET /ui` — developer test page for transcription
-- `POST /api/v1/transcribe` — transcribe an audio file
-- `POST /api/v1/documents/ingest` — ingest and validate a document
-- `POST /api/v1/documents/extract` — OCR and structure a lab-report image/PDF
+### 2. Real provider mode
 
-Example transcription request using the default mock provider:
-
-```bash
-curl -X POST "http://localhost:8000/api/v1/transcribe" \
-  -F "audio=@sample.wav" \
-  -F "language=en"
-```
-
-The response contains:
-
-```json
-{
-  "transcript": "Mock transcription result",
-  "language": "en",
-  "duration": 0.0,
-  "provider": "mock",
-  "no_speech": false
-}
-```
-
-### 2. Real PaddleOCR mode
+#### PaddleOCR (real OCR)
 
 PaddleOCR 3.x is part of the default dependency set (see `DECISIONS.md`,
 Decision 14), so the real OCR path needs no manual installation — just select
@@ -127,7 +90,7 @@ during image build or at startup. The dependency resolution that lets PaddleX
 run on the headless OpenCV stack (instead of `opencv-contrib-python`) is
 described in `DECISIONS.md`, Decision 14.
 
-### 3. Real Faster-Whisper mode
+#### Faster-Whisper (real speech transcription)
 
 To run real on-device transcription, set `SPEECH_PROVIDER=faster-whisper`. The
 first run downloads the selected Whisper model; subsequent runs reuse the
@@ -160,6 +123,62 @@ Model-size trade-offs (CPU, `int8`):
 Supported languages are `en` and `bn`; omit `language` to let the provider
 auto-detect. Audio files are limited to 25 MB by default and must be a common
 audio format (e.g. wav, mp3, m4a, ogg, webm, flac).
+
+#### Stopping the environment
+
+```bash
+docker compose down
+```
+
+### API endpoints
+
+The API is available at `http://localhost:8000`.
+
+- `GET /` — service metadata
+- `GET /health` — health check
+- `GET /docs` — Swagger UI (OpenAPI)
+- `GET /redoc` — ReDoc (OpenAPI)
+- `GET /openapi.json` — OpenAPI schema
+- `GET /ui` — developer test page for transcription and document extraction
+- `POST /api/v1/transcribe` — transcribe an audio file
+- `POST /api/v1/documents/ingest` — ingest and validate a document
+- `POST /api/v1/documents/extract` — OCR and structure a lab-report image/PDF
+
+Example transcription request using the default mock provider:
+
+```bash
+curl -X POST "http://localhost:8000/api/v1/transcribe" \
+  -F "audio=@sample.wav" \
+  -F "language=en"
+```
+
+The response contains:
+
+```json
+{
+  "transcript": "Mock transcription result",
+  "language": "en",
+  "duration": 0.0,
+  "provider": "mock",
+  "no_speech": false
+}
+```
+
+### Development (without Docker)
+
+```bash
+uv sync
+uv run pytest
+uv run pytest --cov
+uv run ruff check .
+uv run mypy .
+```
+
+Run optional integration tests (may download models):
+
+```bash
+uv run pytest -m integration
+```
 
 **Integration verification status:** the real provider path is exercised by
 `uv run pytest -m integration`. In the latest run this covered the real
@@ -231,13 +250,7 @@ silence and noise for speech, degraded and non-lab-report images for
 extraction — alongside realistic samples (English and Bengali speech, a real
 photographed report).
 
-Stop the environment with:
-
-```bash
-docker compose down
-```
-
-## Document ingestion (Phase 3.1)
+## Document ingestion
 
 `POST /api/v1/documents/ingest` accepts PDF and common image formats (PNG,
 JPEG, TIFF, BMP, WEBP), validates the upload, and returns ingestion metadata.
@@ -271,10 +284,11 @@ The endpoint checks file extension, MIME type, magic bytes, filename safety,
 and file size. Uploaded content is stored in a secure temporary file that is
 cleaned up after validation.
 
-## OCR preprocessing and augmentation (Phase 3.2)
+## OCR preprocessing and augmentation
 
-**Phase 3.2 does not perform OCR.** It prepares document images for the OCR
-stage that will be implemented in Phase 3.3.
+**Preprocessing does not perform OCR.** It prepares document images for the OCR
+stage, which is implemented separately. The preprocessing layer remains
+separate from the OCR provider.
 
 The preprocessing layer lives in `app/preprocessing/` and is completely
 separate from the ingestion API. It provides a composable pipeline of
@@ -307,12 +321,17 @@ result = pipeline.apply(image)
 # result.applied_operations == ["deskew", "adaptive_threshold"]
 ```
 
-## Lab-report extraction (Phase 3.3)
+## Lab-report extraction
 
 `POST /api/v1/documents/extract` accepts an image of a medical lab report,
-runs it through the configured OCR provider, and returns a structured English
-extraction. **OCR preserves the source language/script; the structured output
-is English.**
+runs it through the configured OCR provider, and converts the recognized text
+into the structured lab-report schema. OCR extracts text from the document and
+preserves the recognized source language/script; it does **not** perform
+translation. The deterministic lab-report extraction/normalization layer maps
+the recognized text into the structured API schema, whose field names are
+English. Source text in `raw_text` and `raw_line` is preserved as recognized by
+the OCR provider rather than being translated or rewritten — for example,
+Bengali text remains Bengali in the raw OCR output.
 
 ```bash
 curl -X POST "http://localhost:8000/api/v1/documents/extract" \
@@ -377,10 +396,11 @@ row like `B+`). We treat verbatim preservation as the stronger rule: `value`
 is numeric whenever it is confidently parseable and a verbatim string
 otherwise — a number is never invented. See `DECISIONS.md`, Decision 5.
 
-## Transcription Test UI
+## Test UI
 
 A lightweight developer test page is included at `index.html` for manually
-verifying the transcription endpoint.
+verifying the endpoints. It supports both transcription and lab-report
+extraction.
 
 1. Start the backend (mock provider by default):
 
@@ -394,11 +414,14 @@ verifying the transcription endpoint.
    http://localhost:8000/ui
    ```
 
-3. Select an MP3 or WAV file.
-4. Optionally choose a language (`Auto`, `English`, or `Bengali`).
-5. Click **Transcribe**.
-6. Review the result card and the collapsible raw JSON response.
+3. **Transcribe audio:** select an MP3 or WAV file, optionally choose a
+   language (`Auto`, `English`, or `Bengali`), and click **Transcribe**. Review
+   the result card and the collapsible raw JSON response.
 
-The UI is plain HTML/CSS/JavaScript, calls only `POST /api/v1/transcribe`,
-and is served by FastAPI via `GET /ui`. It requires no frontend build
-system or additional dependencies.
+4. **Extract a lab report:** in the "Document OCR & Extraction" section,
+   upload a PDF or image of a lab report and click **Process Document**. The
+   page shows the raw OCR text and the structured lab report.
+
+The UI is plain HTML/CSS/JavaScript, calls only `POST /api/v1/transcribe` and
+`POST /api/v1/documents/extract`, and is served by FastAPI via `GET /ui`. It
+requires no frontend build system or additional dependencies.

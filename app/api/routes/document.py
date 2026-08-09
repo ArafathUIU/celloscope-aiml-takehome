@@ -16,6 +16,7 @@ from app.api.schemas.document import (
     DocumentIngestionResponse,
     LabReportExtractionResponse,
 )
+from app.api.schemas.error import ErrorResponse
 from app.core.config import settings
 from app.services.document import DocumentService, DocumentValidationError
 from app.services.extraction import ExtractionService
@@ -35,9 +36,47 @@ def get_extraction_service() -> ExtractionService:
     return build_extraction_service(settings)
 
 
-@router.post("/documents/ingest", response_model=DocumentIngestionResponse)
+@router.post(
+    "/documents/ingest",
+    response_model=DocumentIngestionResponse,
+    summary="Ingest and validate a document",
+    description=(
+        "Ingest and validate an uploaded document.\n\n"
+        "**Supported formats:** PDF and common image formats (PNG, JPEG, "
+        "TIFF, BMP, WEBP).\n\n"
+        "**Maximum size:** 25 MB.\n\n"
+        "The document is validated and its metadata returned. OCR and "
+        "structured extraction are not performed here; use "
+        "`POST /api/v1/documents/extract` for that."
+    ),
+    responses={
+        status.HTTP_200_OK: {
+            "model": DocumentIngestionResponse,
+            "description": "Document accepted and validated",
+        },
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ErrorResponse,
+            "description": (
+                "Validation failed (missing/empty file, unsupported extension "
+                "or MIME type, unrecognized format, or invalid filename)."
+            ),
+        },
+        status.HTTP_500_INTERNAL_SERVER_ERROR: {
+            "model": ErrorResponse,
+            "description": "Unexpected error during document ingestion.",
+        },
+    },
+)
 async def ingest_document(
-    document: Annotated[UploadFile, File(description="PDF or image document to ingest")],
+    document: Annotated[
+        UploadFile,
+        File(
+            description=(
+                "PDF or image document to ingest. Supported formats: PDF, PNG, "
+                "JPEG, TIFF, BMP, WEBP. Maximum size 25 MB."
+            )
+        ),
+    ],
 ) -> DocumentIngestionResponse:
     """Ingest and validate an uploaded document.
 
@@ -88,11 +127,44 @@ async def ingest_document(
 @router.post(
     "/documents/extract",
     response_model=LabReportExtractionResponse,
+    summary="Extract a structured lab report from a document",
+    description=(
+        "Extract a structured English lab report from an uploaded document.\n\n"
+        "**Supported formats:** PDF and common image formats (PNG, JPEG, TIFF, "
+        "BMP, WEBP).\n\n"
+        "**Maximum size:** 25 MB.\n\n"
+        "The document is preprocessed (when enabled), OCR'd, and the raw OCR "
+        "text is passed to a lab-report extractor. The structured output is "
+        "English; the raw OCR text is preserved verbatim, including any "
+        "non-English text."
+    ),
+    responses={
+        status.HTTP_200_OK: {
+            "model": LabReportExtractionResponse,
+            "description": "Successful extraction with raw OCR text and structured report",
+        },
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ErrorResponse,
+            "description": (
+                "Validation or extraction input error (missing/empty file, "
+                "unsupported format, non-image/PDF document, or corrupted content)."
+            ),
+        },
+        status.HTTP_500_INTERNAL_SERVER_ERROR: {
+            "model": ErrorResponse,
+            "description": "OCR or lab-report extraction provider failed.",
+        },
+    },
 )
 async def extract_lab_report(
     document: Annotated[
         UploadFile,
-        File(description="PDF or image of an English-language lab report"),
+        File(
+            description=(
+                "PDF or image of an English-language lab report. Supported "
+                "formats: PDF, PNG, JPEG, TIFF, BMP, WEBP. Maximum size 25 MB."
+            )
+        ),
     ],
 ) -> LabReportExtractionResponse:
     """Extract a structured English lab report from an uploaded document.

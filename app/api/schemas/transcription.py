@@ -15,8 +15,28 @@ class SupportedLanguage(str, Enum):
 class TranscriptionResponse(BaseModel):
     """Response returned by POST /api/v1/transcribe."""
 
-    transcript: str = Field(..., description="Transcribed text")
-    language: str | None = Field(None, description="Detected or requested language code")
-    duration: float | None = Field(None, description="Audio duration in seconds")
-    provider: str = Field(..., description="Provider that produced the transcription")
-    no_speech: bool = Field(False, description="True when the audio contains no meaningful speech")
+    transcript: str = Field(
+        ...,
+        description="Transcribed text",
+        examples=["This is the transcribed audio."],
+    )
+    language: str | None = Field(
+        None,
+        description="Detected or requested language code",
+        examples=["en"],
+    )
+    duration: float | None = Field(
+        None,
+        description="Audio duration in seconds",
+        examples=[12.5],
+    )
+    provider: str = Field(
+        ...,
+        description="Provider that produced the transcription",
+        examples=["mock"],
+    )
+    no_speech: bool = Field(
+        False,
+        description="True when the audio contains no meaningful speech",
+        examples=[False],
+    )
