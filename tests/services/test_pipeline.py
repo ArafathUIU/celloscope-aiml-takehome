@@ -1,0 +1,210 @@
+"""Full document-pipeline tests (Phase 3.5).
+
+These tests exercise the complete chain:
+
+    document -> ingestion -> preprocessing -> OCR -> extraction -> structured report
+
+The mock pipeline is fully deterministic and runs without models. The real
+PaddleOCR pipeline is marked ``integration`` and skips when PaddleOCR is not
+installed.
+"""
+
+from pathlib import Path
+
+import pytest
+
+from app.adapters.extraction.deterministic import DeterministicLabReportExtractor
+from app.adapters.ocr.mock import MockOCRProvider
+from app.models.document import ExtractionResult
+from app.services.document import DocumentService
+from app.services.extraction import ExtractionService
+
+CLEAN_OCR_LINES = [
+    "Patient Report",
+    "Name: Test Patient",
+    "Age: 45 Sex: Male",
+    "Test: Complete Blood Count",
+    "Haemoglobin: 13.5 g/dL",
+    "RBC Count: 4.5 million/uL",
+]
+
+
+@pytest.fixture
+def clean_image_bytes() -> bytes:
+    path = (
+        Path(__file__).parent.parent.parent
+        / "testdata"
+        / "preprocessing"
+        / "clean.png"
+    )
+    return path.read_bytes()
+
+
+@pytest.fixture
+def lab_report_pdf_bytes() -> bytes:
+    path = (
+        Path(__file__).parent.parent.parent
+        / "testdata"
+        / "documents"
+        / "lab_report.pdf"
+    )
+    return path.read_bytes()
+
+
+def _mock_service(preprocess: bool = False) -> ExtractionService:
+    return ExtractionService(
+        ocr_provider=MockOCRProvider(raw_lines=CLEAN_OCR_LINES),
+        extractor=DeterministicLabReportExtractor(),
+        preprocess=preprocess,
+    )
+
+
+def _assert_clean_report(result: ExtractionResult) -> None:
+    meta = result.report.meta
+    assert meta.patient_name == "Test Patient"
+    assert meta.age == 45
+    assert meta.sex == "Male"
+    assert meta.report_name == "Complete Blood Count"
+
+    assert len(result.report.results) == 2
+    haemoglobin, rbc = result.report.results
+    assert haemoglobin.test_name == "Haemoglobin"
+    assert haemoglobin.value == pytest.approx(13.5)
+    assert haemoglobin.unit == "g/dL"
+    assert rbc.test_name == "RBC Count"
+    assert rbc.value == pytest.approx(4.5)
+    assert rbc.unit == "million/uL"
+
+
+@pytest.mark.anyio
+async def test_mock_pipeline_produces_structured_report() -> None:
+    result = await _mock_service().extract(b"fake-image-bytes")
+
+    _assert_clean_report(result)
+    assert "Complete Blood Count" in result.raw_text
+
+
+@pytest.mark.anyio
+async def test_mock_pipeline_with_preprocessing(clean_image_bytes: bytes) -> None:
+    service = _mock_service(preprocess=True)
+    result = await service.extract(clean_image_bytes)
+
+    assert service.preprocessing_operations == ["deskew", "adaptive_threshold"]
+    _assert_clean_report(result)
+
+
+@pytest.mark.anyio
+async def test_mock_pipeline_through_ingestion(clean_image_bytes: bytes) -> None:
+    """Ingestion -> bytes -> service, mirroring the API endpoint."""
+    from io import BytesIO
+
+    document_service = DocumentService()
+    ingested = document_service.ingest(
+        BytesIO(clean_image_bytes),
+        filename="clean.png",
+        content_type="image/png",
+    )
+    try:
+        image_bytes = ingested.temp_path.read_bytes() if ingested.temp_path else b""
+        assert image_bytes
+        result = await _mock_service().extract(image_bytes)
+        _assert_clean_report(result)
+    finally:
+        document_service.cleanup(ingested)
+
+
+@pytest.mark.anyio
+async def test_empty_ocr_pipeline_returns_empty_report() -> None:
+    service = ExtractionService(
+        ocr_provider=MockOCRProvider(raw_lines=[]),
+        extractor=DeterministicLabReportExtractor(),
+    )
+    result = await service.extract(b"fake-image-bytes")
+
+    assert result.report.results == []
+    assert all(v is None for v in result.report.meta.model_dump().values())
+
+
+@pytest.mark.anyio
+async def test_mock_pipeline_pdf(lab_report_pdf_bytes: bytes) -> None:
+    service = _mock_service()
+    result = await service.extract_pdf(lab_report_pdf_bytes)
+
+    _assert_clean_report(result)
+    assert "Complete Blood Count" in result.raw_text
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_real_paddleocr_pipeline_pdf(lab_report_pdf_bytes: bytes) -> None:
+    """Real pipeline over a PDF: render -> PaddleOCR -> extractor."""
+    paddleocr = pytest.importorskip("paddleocr")
+    _ = paddleocr
+
+    from app.adapters.ocr.paddle_ocr import PaddleOCRProvider
+
+    service = ExtractionService(
+        ocr_provider=PaddleOCRProvider(show_log=False),
+        extractor=DeterministicLabReportExtractor(),
+    )
+
+    result = await service.extract_pdf(lab_report_pdf_bytes)
+
+    assert "13.5" in result.raw_text
+    assert "g/dL" in result.raw_text
+    assert result.report.meta.patient_name == "Test Patient"
+    assert result.report.meta.age == 45
+    assert result.report.meta.report_name == "Complete Blood Count"
+    assert len(result.report.results) == 2
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_real_paddleocr_pipeline(clean_image_bytes: bytes) -> None:
+    """Real pipeline: PaddleOCR -> extractor -> structured report.
+
+    Skipped gracefully when PaddleOCR is not installed. On the clean.png
+    fixture the raw OCR text is exact, so the structured result must match.
+    """
+    paddleocr = pytest.importorskip("paddleocr")
+    _ = paddleocr
+
+    from app.adapters.ocr.paddle_ocr import PaddleOCRProvider
+
+    service = ExtractionService(
+        ocr_provider=PaddleOCRProvider(show_log=False),
+        extractor=DeterministicLabReportExtractor(),
+    )
+
+    result = await service.extract(clean_image_bytes)
+
+    assert "13.5" in result.raw_text
+    assert "g/dL" in result.raw_text
+    assert "4.5" in result.raw_text
+    assert result.report.meta.patient_name == "Test Patient"
+    assert result.report.meta.age == 45
+    assert result.report.meta.sex == "Male"
+    assert result.report.meta.report_name == "Complete Blood Count"
+    assert len(result.report.results) == 2
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_real_paddleocr_pipeline_with_preprocessing(clean_image_bytes: bytes) -> None:
+    """Real pipeline including the deterministic preprocessing stage."""
+    paddleocr = pytest.importorskip("paddleocr")
+    _ = paddleocr
+
+    from app.adapters.ocr.paddle_ocr import PaddleOCRProvider
+
+    service = ExtractionService(
+        ocr_provider=PaddleOCRProvider(show_log=False),
+        extractor=DeterministicLabReportExtractor(),
+        preprocess=True,
+    )
+
+    result = await service.extract(clean_image_bytes)
+
+    assert result.report.meta.patient_name == "Test Patient"
+    assert result.report.meta.age == 45
+    assert len(result.report.results) == 2

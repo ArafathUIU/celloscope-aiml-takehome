@@ -35,9 +35,10 @@ class LabReportMetaResponse(BaseModel):
     """Header metadata in the extraction response."""
 
     patient_name: str | None = Field(None, description="Patient name")
-    age: str | None = Field(None, description="Patient age")
+    age: int | float | str | None = Field(None, description="Patient age")
     sex: str | None = Field(None, description="Patient sex/gender")
     report_date: str | None = Field(None, description="Report date")
+    report_name: str | None = Field(None, description="Report/test panel name")
     lab_name: str | None = Field(None, description="Laboratory/hospital name")
     reference_no: str | None = Field(None, description="Report reference number")
 
@@ -61,8 +62,26 @@ class ExtractedLabReportResponse(BaseModel):
 
 
 class LabReportExtractionResponse(BaseModel):
-    """Response returned by POST /api/v1/documents/extract."""
+    """Response returned by POST /api/v1/documents/extract.
 
+    Carries the raw OCR text, the structured English lab report, and enough
+    processing metadata to understand how the result was produced.
+    """
+
+    filename: str | None = Field(None, description="Sanitized uploaded filename")
+    status: str = Field(default="success", description="Processing status")
+    ocr_provider: str | None = Field(
+        None,
+        description="Name of the OCR provider that processed the document",
+    )
+    processing_time_seconds: float | None = Field(
+        None,
+        description="End-to-end processing time of the extraction pipeline",
+    )
+    applied_preprocessing: list[str] = Field(
+        default_factory=list,
+        description="Preprocessing operations applied before OCR, if enabled",
+    )
     raw_text: str = Field(..., description="Raw OCR text, preserved verbatim")
     report: ExtractedLabReportResponse = Field(
         ...,

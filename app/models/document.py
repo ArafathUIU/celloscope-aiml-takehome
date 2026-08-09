@@ -40,6 +40,14 @@ class OCRLine(BaseModel):
     """A single line of raw OCR output."""
 
     text: str = Field(..., description="Exact text returned by OCR for this line")
+    confidence: float | None = Field(
+        None,
+        description="OCR confidence score for this line, when provided by the provider",
+    )
+    box: list[list[float]] | None = Field(
+        None,
+        description="Bounding box (polygon points) for this line, when provided by the provider",
+    )
 
 
 class OCRResult(BaseModel):
@@ -57,9 +65,16 @@ class LabReportMeta(BaseModel):
     """Header metadata for an extracted lab report."""
 
     patient_name: str | None = Field(None, description="Patient name as extracted from the report")
-    age: str | None = Field(None, description="Patient age as extracted from the report")
+    age: int | float | str | None = Field(
+        None,
+        description="Patient age as extracted from the report; numeric when confidently parsed",
+    )
     sex: str | None = Field(None, description="Patient sex/gender as extracted from the report")
     report_date: str | None = Field(None, description="Report date as extracted from the report")
+    report_name: str | None = Field(
+        None,
+        description="Name of the report/test panel (e.g. Complete Blood Count)",
+    )
     lab_name: str | None = Field(None, description="Laboratory or hospital name")
     reference_no: str | None = Field(None, description="Report reference number")
 

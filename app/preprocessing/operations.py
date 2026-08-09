@@ -6,6 +6,8 @@ glyphs for downstream OCR.
 """
 
 
+from typing import Any
+
 import cv2
 import numpy as np
 
@@ -43,11 +45,15 @@ class Deskew(PreprocessingOperation):
             # Not enough content to estimate an angle; return a copy unchanged.
             return image.copy()
 
-        # minAreaRect returns angle in [-90, 0). Convert to the acute skew
-        # angle that must be corrected in the opposite direction.
+        # minAreaRect angle convention differs between OpenCV releases:
+        # OpenCV 5.x reports [-90, 0); OpenCV 4.x (pulled in by paddlex via
+        # opencv-contrib-python) reports [0, 90]. Normalise both to the acute
+        # skew angle that must be corrected in the opposite direction.
         angle = cv2.minAreaRect(coords)[-1]
         if angle < -45:
-            skew = 90 + angle
+            skew = angle + 90
+        elif angle > 45:
+            skew = angle - 90
         else:
             skew = angle
 
@@ -70,7 +76,9 @@ class Deskew(PreprocessingOperation):
         rotation_matrix[1, 2] += (new_height / 2) - centre[1]
 
         flags = cv2.INTER_LINEAR
-        border_value: int | tuple[int, int, int]
+        # The OpenCV type stub expects a ``Sequence[float]``; ``Any`` keeps the
+        # scalar-vs-tuple runtime behaviour valid across OpenCV versions.
+        border_value: Any
         if image.ndim == 2:
             border_value = 255
         else:

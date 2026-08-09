@@ -43,6 +43,9 @@ META_PATTERNS: dict[str, list[re.Pattern[str]]] = {
         re.compile(r"(?:report\s*date|date|reported\s*on)[:\-]\s*(.+)", re.IGNORECASE),
         re.compile(r"(?:তারিখ|date)[:\-]\s*(.+)", re.IGNORECASE),
     ],
+    "report_name": [
+        re.compile(r"(?:test|report|panel)[ \t]*(?:name)?[ \t]*[:#][ \t]*(.+)", re.IGNORECASE),
+    ],
     "lab_name": [
         re.compile(r"(?:lab(?:oratory)?|hospital|clinic)[:\-]\s*(.+)", re.IGNORECASE),
     ],
@@ -102,13 +105,28 @@ def _strip_noise(text: str) -> str:
     return text.strip(" -\t\n|:")
 
 
+def _coerce_age(value: str) -> int | float | str:
+    """Return a numeric age when the raw value is confidently numeric.
+
+    ``"45"`` -> ``45``, ``"45.5"`` -> ``45.5``. Anything that contains extra
+    text (e.g. ``"45 years"`` already stripped) or OCR noise is preserved as a
+    string so no information is lost.
+    """
+    cleaned = value.strip()
+    if re.fullmatch(r"\d+", cleaned):
+        return int(cleaned)
+    if re.fullmatch(r"\d+\.\d+", cleaned):
+        return float(cleaned)
+    return cleaned
+
+
 def _extract_meta(raw_text: str) -> tuple[LabReportMeta, set[str]]:
     """Extract header metadata using regex patterns.
 
     Returns the populated metadata plus a set of raw lines that were consumed
     as metadata so they can be excluded from result-row parsing.
     """
-    meta_kwargs: dict[str, str | None] = {}
+    meta_kwargs: dict[str, int | float | str | None] = {}
     consumed_lines: set[str] = set()
     for field, patterns in META_PATTERNS.items():
         for pattern in patterns:
@@ -117,8 +135,11 @@ def _extract_meta(raw_text: str) -> tuple[LabReportMeta, set[str]]:
                 value = _strip_noise(match.group(1))
                 if field == "report_date":
                     value = normalise_date(value)
-                if value:
-                    meta_kwargs[field] = value
+                extracted_value: int | float | str | None = (
+                    _coerce_age(value) if field == "age" else value
+                )
+                if extracted_value:
+                    meta_kwargs[field] = extracted_value
                     # Mark the matching line as consumed if it is a whole line.
                     start = match.start()
                     line_start = raw_text.rfind("\n", 0, start) + 1

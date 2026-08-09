@@ -14,6 +14,7 @@ from app.adapters.speech.base import SpeechProvider
 from app.adapters.speech.faster_whisper import FasterWhisperProvider
 from app.adapters.speech.mock import MockSpeechProvider
 from app.core.config import Settings
+from app.services.extraction import ExtractionService
 
 
 class UnknownProviderError(ValueError):
@@ -69,3 +70,17 @@ def get_extraction_provider(provider_name: str) -> LabReportExtractor:
 def build_extraction_provider(settings: Settings) -> LabReportExtractor:
     """Build a lab-report extractor from typed application settings."""
     return get_extraction_provider(settings.EXTRACTION_PROVIDER)
+
+
+def build_extraction_service(settings: Settings) -> ExtractionService:
+    """Build the extraction service with the configured OCR + extractor.
+
+    This is the composition-time entry point for the document extraction
+    pipeline (``POST /api/v1/documents/extract``). It wires the configured OCR
+    provider, the deterministic extractor, and the optional preprocessing stage.
+    """
+    return ExtractionService(
+        ocr_provider=build_ocr_provider(settings),
+        extractor=build_extraction_provider(settings),
+        preprocess=settings.DOCUMENT_PREPROCESS,
+    )

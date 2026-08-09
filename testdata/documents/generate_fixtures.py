@@ -72,12 +72,40 @@ def generate_pdf() -> bytes:
     )
 
 
+LAB_REPORT_LINES = [
+    "Patient Report",
+    "Name: Test Patient",
+    "Age: 45 Sex: Male",
+    "Test: Complete Blood Count",
+    "Haemoglobin: 13.5 g/dL",
+    "RBC Count: 4.5 million/uL",
+]
+
+
+def generate_lab_report_pdf() -> bytes:
+    """Generate a single-page PDF containing the controlled lab-report text.
+
+    Rendered with PyMuPDF so it can be used for real PDF OCR integration
+    testing. The text matches the ``clean.png`` preprocessing fixture.
+    """
+    import pymupdf
+
+    document = pymupdf.open()
+    page = document.new_page(width=595, height=842)
+    y = 72
+    for line in LAB_REPORT_LINES:
+        page.insert_text((72, y), line, fontsize=14, fontname="helv")
+        y += 26
+    return document.tobytes()
+
+
 def main() -> None:
     FIXTURES_DIR.mkdir(parents=True, exist_ok=True)
 
     (FIXTURES_DIR / "sample.pdf").write_bytes(generate_pdf())
     (FIXTURES_DIR / "sample.png").write_bytes(generate_png())
     (FIXTURES_DIR / "sample.jpg").write_bytes(generate_jpg())
+    (FIXTURES_DIR / "lab_report.pdf").write_bytes(generate_lab_report_pdf())
     (FIXTURES_DIR / "corrupted.bin").write_bytes(b"\x00\x01\x02NOT_A_VALID_FILE")
 
     print(f"Fixtures written to {FIXTURES_DIR.resolve()}")

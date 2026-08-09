@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     EXTRACTION_PROVIDER: str = "deterministic"
     USE_MOCK_PROVIDERS: bool = True
 
+    # Whether the document extraction pipeline runs the deterministic
+    # preprocessing stage (deskew + adaptive threshold) before OCR. PaddleOCR
+    # 3.x already applies its own document preprocessor, so this is off by
+    # default; enable it for photographs/skewed scans when needed.
+    DOCUMENT_PREPROCESS: bool = False
+
     # faster-whisper configuration (used when SPEECH_PROVIDER=faster_whisper)
     # large-v3 is required for reliable Bengali Unicode script output.
     WHISPER_MODEL_SIZE: str = "large-v3"

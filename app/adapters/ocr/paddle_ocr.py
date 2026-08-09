@@ -102,27 +102,59 @@ class PaddleOCRProvider:
             return float(box[1] + box[3]) / 2.0 if len(box) >= 4 else 0.0
         return float(sum(point[1] for point in box) / len(box))
 
-    def _ocr_result_to_lines(self, ocr_result: Any) -> list[str]:
-        """Convert PaddleOCR output to text lines ordered top-to-bottom.
+    @staticmethod
+    def _box_to_points(box: Any) -> list[list[float]] | None:
+        """Convert a detection/recognition box to a list of ``[x, y]`` points.
+
+        Handles polygon boxes (``[[x, y], ...]``) from PaddleOCR ``dt_polys``
+        and flat boxes (``[x1, y1, x2, y2]``) from ``rec_boxes``. Plain lists
+        and numpy arrays are both accepted.
+        """
+        if box is None or len(box) == 0:
+            return None
+        first = box[0]
+        if isinstance(first, (int, float)) or np.isscalar(first):
+            if len(box) < 4:
+                return None
+            x1, y1, x2, y2 = (float(box[0]), float(box[1]), float(box[2]), float(box[3]))
+            return [[x1, y1], [x2, y1], [x2, y2], [x1, y2]]
+        return [[float(point[0]), float(point[1])] for point in box]
+
+    def _ocr_result_to_ocr_lines(self, ocr_result: Any) -> list[OCRLine]:
+        """Convert PaddleOCR output to ``OCRLine`` objects ordered top-to-bottom.
 
         PaddleOCR 3.x returns a list of page dicts containing ``rec_texts``
-        (recognised strings) and ``dt_polys`` (detection polygons). The legacy
-        PaddleOCR 2.x shape (``[[box, (text, confidence)], ...]``) is also
-        tolerated.
+        (recognised strings), ``rec_scores`` (confidences), and ``dt_polys``
+        (detection polygons). The legacy PaddleOCR 2.x shape
+        (``[[box, (text, confidence)], ...]``) is also tolerated.
         """
         if not ocr_result:
             return []
 
-        items: list[tuple[float, str]] = []
+        items: list[tuple[float, str, float | None, list[list[float]] | None]] = []
         for page in ocr_result:
             if page is None:
                 continue
             if isinstance(page, dict):
                 texts = page.get("rec_texts") or []
+                scores = page.get("rec_scores") or []
                 boxes = page.get("dt_polys") or page.get("rec_boxes") or []
                 for index, text in enumerate(texts):
                     box = boxes[index] if index < len(boxes) else None
-                    items.append((self._box_centre_y(box), str(text)))
+                    confidence = None
+                    if index < len(scores):
+                        try:
+                            confidence = float(scores[index])
+                        except (TypeError, ValueError):
+                            confidence = None
+                    items.append(
+                        (
+                            self._box_centre_y(box),
+                            str(text),
+                            confidence,
+                            self._box_to_points(box),
+                        )
+                    )
             elif isinstance(page, (list, tuple)):
                 # Legacy PaddleOCR 2.x format: [[box, (text, confidence)], ...]
                 for detection in page:
@@ -131,10 +163,37 @@ class PaddleOCRProvider:
                     box, text_info = detection[0], detection[1]
                     if not isinstance(text_info, (list, tuple)) or len(text_info) < 1:
                         continue
-                    items.append((self._box_centre_y(box), str(text_info[0])))
+                    confidence = None
+                    if len(text_info) >= 2:
+                        try:
+                            confidence = float(text_info[1])
+                        except (TypeError, ValueError):
+                            confidence = None
+                    items.append(
+                        (
+                            self._box_centre_y(box),
+                            str(text_info[0]),
+                            confidence,
+                            self._box_to_points(box),
+                        )
+                    )
 
         items.sort(key=lambda item: item[0])
-        return [text for _, text in items]
+        return [
+            OCRLine(text=text, confidence=confidence, box=box)
+            for _, text, confidence, box in items
+        ]
+
+    def _ocr_result_to_lines(self, ocr_result: Any) -> list[str]:
+        """Convert PaddleOCR output to text lines ordered top-to-bottom.
+
+        Convenience wrapper around ``_ocr_result_to_ocr_lines`` that discards
+        confidence and box metadata. PaddleOCR 3.x returns a list of page dicts
+        containing ``rec_texts`` (recognised strings) and ``dt_polys``
+        (detection polygons). The legacy PaddleOCR 2.x shape
+        (``[[box, (text, confidence)], ...]``) is also tolerated.
+        """
+        return [line.text for line in self._ocr_result_to_ocr_lines(ocr_result)]
 
     async def extract(self, image_bytes: bytes) -> OCRResult:
         """Extract raw text from an image using PaddleOCR."""
@@ -145,9 +204,9 @@ class PaddleOCRProvider:
         except Exception as exc:
             raise ProviderError(f"OCR extraction failed: {exc}") from exc
 
-        lines = self._ocr_result_to_lines(ocr_result)
+        lines = self._ocr_result_to_ocr_lines(ocr_result)
         return OCRResult(
-            raw_text="\n".join(lines),
-            lines=[OCRLine(text=line) for line in lines],
+            raw_text="\n".join(line.text for line in lines),
+            lines=lines,
             provider="paddleocr",
         )

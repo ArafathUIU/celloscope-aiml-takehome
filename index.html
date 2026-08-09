@@ -233,7 +233,7 @@
 </head>
 <body>
   <div class="container">
-    <h1>Transcription Tester</h1>
+    <h1>Celloscope Test UI</h1>
 
     <div class="card">
       <div class="form-group">
@@ -292,6 +292,67 @@
       <details>
         <summary>Raw API Response</summary>
         <pre id="raw-response"></pre>
+      </details>
+    </div>
+  </div>
+
+  <div class="container" style="max-width: 760px;">
+    <div class="card">
+      <h2 style="margin: 0 0 4px; font-size: 1.25rem; font-weight: 600;">Document OCR &amp; Extraction</h2>
+      <p class="muted" style="margin: 0 0 20px; font-size: 0.9rem;">
+        Upload a PDF or image of a lab report. The backend runs the document
+        pipeline (ingestion → optional preprocessing → OCR → structured
+        extraction) and returns raw OCR text plus the structured lab report.
+      </p>
+
+      <div class="form-group">
+        <label for="doc-input">Upload PDF or image</label>
+        <input
+          id="doc-input"
+          type="file"
+          accept=".pdf,.png,.jpg,.jpeg,.tiff,.tif,.bmp,.webp,application/pdf,image/png,image/jpeg,image/tiff,image/bmp,image/webp"
+        >
+        <div id="doc-meta" class="file-meta" style="display: none;">
+          <div id="doc-filename" class="filename"></div>
+          <div id="doc-file-size"></div>
+        </div>
+      </div>
+
+      <button id="process-doc-btn" type="button">Process Document</button>
+      <div id="doc-status" class="status"></div>
+    </div>
+
+    <div id="doc-result-card" class="card" style="display: none;">
+      <div class="result-row">
+        <span class="result-label">Filename</span>
+        <span id="doc-res-filename" class="result-value"></span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">Status</span>
+        <span id="doc-res-status" class="result-value"></span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">OCR Provider</span>
+        <span id="doc-res-provider" class="result-value"></span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">Processing Time</span>
+        <span id="doc-res-time" class="result-value"></span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">Preprocessing</span>
+        <span id="doc-res-preproc" class="result-value"></span>
+      </div>
+
+      <h3 style="margin: 20px 0 8px; font-size: 1rem; font-weight: 600;">OCR TEXT</h3>
+      <pre id="doc-ocr-text" style="background: #111827; color: #f3f4f6; white-space: pre-wrap;"></pre>
+
+      <h3 style="margin: 20px 0 8px; font-size: 1rem; font-weight: 600;">STRUCTURED LAB REPORT</h3>
+      <pre id="doc-structured" style="background: #f0fdf4; color: #1f2937; border: 1px solid #bbf7d0; white-space: pre-wrap;"></pre>
+
+      <details>
+        <summary>Raw API Response</summary>
+        <pre id="doc-raw-response"></pre>
       </details>
     </div>
   </div>
@@ -471,6 +532,134 @@
         }
       } finally {
         transcribeBtn.disabled = false;
+      }
+    });
+
+    // ----- Document OCR & extraction -----
+    const DOC_EXTRACT_URL = `${API_BASE_URL}/api/v1/documents/extract`;
+
+    const docInput = document.getElementById("doc-input");
+    const docMeta = document.getElementById("doc-meta");
+    const docFilenameEl = document.getElementById("doc-filename");
+    const docFileSizeEl = document.getElementById("doc-file-size");
+    const processDocBtn = document.getElementById("process-doc-btn");
+    const docStatusEl = document.getElementById("doc-status");
+    const docResultCard = document.getElementById("doc-result-card");
+    const docResFilename = document.getElementById("doc-res-filename");
+    const docResStatus = document.getElementById("doc-res-status");
+    const docResProvider = document.getElementById("doc-res-provider");
+    const docResTime = document.getElementById("doc-res-time");
+    const docResPreproc = document.getElementById("doc-res-preproc");
+    const docOcrText = document.getElementById("doc-ocr-text");
+    const docStructured = document.getElementById("doc-structured");
+    const docRawResponse = document.getElementById("doc-raw-response");
+
+    let selectedDocument = null;
+
+    function showDocStatus(message, type) {
+      docStatusEl.textContent = message;
+      docStatusEl.className = `status visible ${type}`;
+    }
+
+    function hideDocStatus() {
+      docStatusEl.className = "status";
+    }
+
+    function resetDocResult() {
+      docResultCard.style.display = "none";
+      docRawResponse.textContent = "";
+    }
+
+    docInput.addEventListener("change", () => {
+      resetDocResult();
+      hideDocStatus();
+
+      const file = docInput.files[0];
+      selectedDocument = file;
+
+      if (!file) {
+        docMeta.style.display = "none";
+        return;
+      }
+
+      docFilenameEl.textContent = file.name;
+      docFileSizeEl.textContent = `Size: ${formatBytes(file.size)}`;
+      docMeta.style.display = "block";
+
+      if (file.size === 0) {
+        showDocStatus("Selected file is empty.", "warning");
+        selectedDocument = null;
+      }
+    });
+
+    processDocBtn.addEventListener("click", async () => {
+      resetDocResult();
+      hideDocStatus();
+
+      const file = selectedDocument;
+      if (!file) {
+        showDocStatus("No file selected. Please choose a PDF or image file.", "warning");
+        return;
+      }
+      if (file.size === 0) {
+        showDocStatus("Selected file is empty.", "warning");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("document", file);
+
+      processDocBtn.disabled = true;
+      showDocStatus("Processing document...", "loading");
+
+      try {
+        const response = await fetch(DOC_EXTRACT_URL, {
+          method: "POST",
+          body: formData,
+        });
+
+        let data;
+        const contentType = response.headers.get("content-type") || "";
+        if (contentType.includes("application/json")) {
+          data = await response.json();
+        } else {
+          const text = await response.text();
+          data = { detail: text || `Unexpected response (HTTP ${response.status})` };
+        }
+
+        if (!response.ok) {
+          const detail = data.detail || data.message || `Request failed (HTTP ${response.status})`;
+          showDocStatus(detail, "error");
+          docRawResponse.textContent = JSON.stringify(data, null, 2);
+          docResultCard.style.display = "block";
+          return;
+        }
+
+        docResFilename.textContent = data.filename || "—";
+        docResStatus.textContent = data.status || "—";
+        docResProvider.textContent = data.ocr_provider || "—";
+        docResTime.textContent =
+          typeof data.processing_time_seconds === "number"
+            ? `${data.processing_time_seconds.toFixed(2)}s`
+            : "—";
+        docResPreproc.textContent =
+          data.applied_preprocessing && data.applied_preprocessing.length
+            ? data.applied_preprocessing.join(", ")
+            : "none";
+        docOcrText.textContent = data.raw_text || "(empty)";
+        docStructured.textContent = JSON.stringify(data.report, null, 2);
+
+        docRawResponse.textContent = JSON.stringify(data, null, 2);
+        docResultCard.style.display = "block";
+        showDocStatus("Document processed successfully", "loading");
+      } catch (err) {
+        if (err.name === "TypeError" || err.name === "NetworkError" || err.message.includes("fetch")) {
+          showDocStatus("Backend unavailable. Make sure FastAPI is running at " + API_BASE_URL, "error");
+        } else {
+          showDocStatus("Request failed: " + err.message, "error");
+        }
+      } finally {
+        processDocBtn.disabled = false;
       }
     });
   </script>

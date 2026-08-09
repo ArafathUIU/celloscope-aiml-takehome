@@ -11,7 +11,9 @@ class MockOCRProvider:
     """
 
     def __init__(self, raw_lines: list[str] | None = None) -> None:
-        self.raw_lines = raw_lines or [
+        # ``None`` selects the deterministic default fixture; an explicit empty
+        # list is honoured so empty-OCR scenarios are testable.
+        self.raw_lines = raw_lines if raw_lines is not None else [
             "Mock OCR result",
             "Hb: 12.5 mg/dL",
             "WBC: 7,500 /uL",

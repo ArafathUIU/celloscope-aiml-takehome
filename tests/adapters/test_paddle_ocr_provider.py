@@ -59,6 +59,28 @@ async def test_extract_returns_ocr_result(provider: PaddleOCRProvider, sample_im
     assert "Hb: 12.5 mg/dL" in result.raw_text
     assert len(result.lines) == 1
     assert result.lines[0].text == "Hb: 12.5 mg/dL"
+    assert result.lines[0].confidence == pytest.approx(0.95)
+    assert result.lines[0].box == [[10.0, 10.0], [100.0, 10.0], [100.0, 30.0], [10.0, 30.0]]
+
+
+@pytest.mark.anyio
+async def test_extract_populates_confidence_and_box_from_flat_rec_boxes(
+    provider: PaddleOCRProvider,
+    sample_image_bytes: bytes,
+) -> None:
+    fake_page = {
+        "rec_texts": ["Glucose: 95 mg/dL"],
+        "rec_scores": [0.88],
+        "rec_boxes": [[0.0, 10.0, 200.0, 30.0]],
+    }
+    mock_ocr = MagicMock()
+    mock_ocr.predict.return_value = [fake_page]
+    provider._ocr = mock_ocr
+
+    result = await provider.extract(sample_image_bytes)
+
+    assert result.lines[0].confidence == pytest.approx(0.88)
+    assert result.lines[0].box == [[0.0, 10.0], [200.0, 10.0], [200.0, 30.0], [0.0, 30.0]]
 
 
 def test_ocr_result_to_lines_orders_by_vertical_position(provider: PaddleOCRProvider) -> None:

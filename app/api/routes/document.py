@@ -1,21 +1,22 @@
 """Document ingestion and extraction API routes.
 
 Phase 3.1 implements ingestion and validation. Phase 3.3 adds lab-report
-extraction behind provider adapters.
+extraction behind provider adapters. Phase 3.5 enriches the extraction
+response with OCR provider, processing time, and preprocessing metadata.
 """
 
 import logging
+import time
 from typing import Annotated
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
 
-from app.adapters.factory import build_extraction_provider, build_ocr_provider
+from app.adapters.factory import build_extraction_service
 from app.api.schemas.document import (
     DocumentIngestionResponse,
     LabReportExtractionResponse,
 )
 from app.core.config import settings
-from app.models.document import ExtractionResult
 from app.services.document import DocumentService, DocumentValidationError
 from app.services.extraction import ExtractionService
 
@@ -31,10 +32,7 @@ def get_document_service() -> DocumentService:
 
 def get_extraction_service() -> ExtractionService:
     """Build the extraction service with configured providers."""
-    return ExtractionService(
-        ocr_provider=build_ocr_provider(settings),
-        extractor=build_extraction_provider(settings),
-    )
+    return build_extraction_service(settings)
 
 
 @router.post("/documents/ingest", response_model=DocumentIngestionResponse)
@@ -94,15 +92,15 @@ async def ingest_document(
 async def extract_lab_report(
     document: Annotated[
         UploadFile,
-        File(description="Photograph or scan of an English-language lab report"),
+        File(description="PDF or image of an English-language lab report"),
     ],
-) -> ExtractionResult:
-    """Extract a structured English lab report from an uploaded image.
+) -> LabReportExtractionResponse:
+    """Extract a structured English lab report from an uploaded document.
 
-    Accepts common image formats (PNG, JPEG, TIFF, BMP, WEBP). PDFs are not
-    supported in this phase. The image is OCR'd and the raw OCR text is passed
-    to a lab-report extractor. The structured output is English; the raw OCR
-    text is preserved verbatim, including any non-English text.
+    Accepts PDFs and common image formats (PNG, JPEG, TIFF, BMP, WEBP). The
+    document is preprocessed (when enabled), OCR'd, and the raw OCR text is
+    passed to a lab-report extractor. The structured output is English; the raw
+    OCR text is preserved verbatim, including any non-English text.
     """
     document_service = get_document_service()
     extraction_service = get_extraction_service()
@@ -128,11 +126,11 @@ async def extract_lab_report(
     finally:
         await document.close()
 
-    if ingested.document_type != "image":
+    if ingested.document_type not in {"image", "pdf"}:
         document_service.cleanup(ingested)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Extraction in this phase only supports image documents",
+            detail="Extraction only supports image or PDF documents",
         )
 
     if ingested.temp_path is None:
@@ -141,9 +139,13 @@ async def extract_lab_report(
             detail="Temporary document path is missing",
         )
 
+    start_time = time.perf_counter()
     try:
-        image_bytes = ingested.temp_path.read_bytes()
-        result = await extraction_service.extract(image_bytes)
+        file_bytes = ingested.temp_path.read_bytes()
+        if ingested.document_type == "pdf":
+            result = await extraction_service.extract_pdf(file_bytes)
+        else:
+            result = await extraction_service.extract(file_bytes)
     except ValueError as exc:
         logger.warning("Document extraction input error: %s", exc)
         raise HTTPException(
@@ -159,4 +161,16 @@ async def extract_lab_report(
     finally:
         document_service.cleanup(ingested)
 
-    return result
+    processing_time = time.perf_counter() - start_time
+
+    return LabReportExtractionResponse(
+        filename=ingested.sanitized_filename,
+        status="success",
+        ocr_provider=settings.OCR_PROVIDER,
+        processing_time_seconds=round(processing_time, 3),
+        applied_preprocessing=extraction_service.preprocessing_operations
+        if extraction_service.preprocess
+        else [],
+        raw_text=result.raw_text,
+        report=result.report.model_dump(),
+    )

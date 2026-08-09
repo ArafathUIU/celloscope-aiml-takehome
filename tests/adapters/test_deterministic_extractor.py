@@ -37,7 +37,7 @@ async def test_extracts_meta_and_results(extractor: DeterministicLabReportExtrac
 
     assert result.raw_text == raw_text
     assert result.report.meta.patient_name == "Md. Rahim"
-    assert result.report.meta.age == "45"
+    assert result.report.meta.age == 45
     assert result.report.meta.sex == "Male"
     assert result.report.meta.report_date == "2024-01-15"
     assert result.report.meta.lab_name == "City Lab"
@@ -139,3 +139,111 @@ async def test_extracts_multiple_tests(extractor: DeterministicLabReportExtracto
     assert result.report.results[0].test_name == "Hb"
     assert result.report.results[1].value == pytest.approx(7500.0)
     assert result.report.results[2].unit == "mg/dL"
+
+
+@pytest.mark.anyio
+async def test_extracts_report_name(extractor: DeterministicLabReportExtractor) -> None:
+    raw_text = (
+        "Patient Report\n"
+        "Test: Complete Blood Count\n"
+        "Haemoglobin: 13.5 g/dL\n"
+        "RBC Count: 4.5 million/uL\n"
+    )
+    ocr = OCRResult(
+        raw_text=raw_text,
+        lines=[OCRLine(text=line) for line in raw_text.splitlines()],
+        provider="mock",
+    )
+
+    result = await extractor.extract(ocr)
+
+    assert result.report.meta.report_name == "Complete Blood Count"
+    assert result.report.meta.patient_name is None
+    assert len(result.report.results) == 2
+
+
+@pytest.mark.anyio
+async def test_age_numeric_when_clean_and_string_when_noisy(
+    extractor: DeterministicLabReportExtractor,
+) -> None:
+    clean = OCRResult(
+        raw_text="Age: 45",
+        lines=[OCRLine(text="Age: 45")],
+        provider="mock",
+    )
+    result_clean = await extractor.extract(clean)
+    assert result_clean.report.meta.age == 45
+
+    noisy = OCRResult(
+        raw_text="Age: unknown",
+        lines=[OCRLine(text="Age: unknown")],
+        provider="mock",
+    )
+    result_noisy = await extractor.extract(noisy)
+    assert result_noisy.report.meta.age == "unknown"
+
+
+@pytest.mark.anyio
+async def test_malformed_ocr_text_does_not_crash(
+    extractor: DeterministicLabReportExtractor,
+) -> None:
+    raw_text = "##$$@@ [[{{ \nName: ::: \nAge: ??? \nHb: ::: \n----"
+    ocr = OCRResult(
+        raw_text=raw_text,
+        lines=[OCRLine(text=line) for line in raw_text.splitlines()],
+        provider="mock",
+    )
+
+    result = await extractor.extract(ocr)
+
+    assert result.raw_text == raw_text
+    assert isinstance(result.report.results, list)
+
+
+@pytest.mark.anyio
+async def test_empty_ocr_result(extractor: DeterministicLabReportExtractor) -> None:
+    ocr = OCRResult(raw_text="", lines=[], provider="mock")
+
+    result = await extractor.extract(ocr)
+
+    assert result.raw_text == ""
+    assert result.report.results == []
+    assert all(v is None for v in result.report.meta.model_dump().values())
+
+
+@pytest.mark.anyio
+async def test_clean_fixture_text_extracts_full_report(
+    extractor: DeterministicLabReportExtractor,
+) -> None:
+    raw_text = (
+        "Patient Report\n"
+        "Name: Test Patient\n"
+        "Age: 45 Sex: Male\n"
+        "Test: Complete Blood Count\n"
+        "Haemoglobin: 13.5 g/dL\n"
+        "RBC Count: 4.5 million/uL\n"
+    )
+    ocr = OCRResult(
+        raw_text=raw_text,
+        lines=[OCRLine(text=line) for line in raw_text.splitlines()],
+        provider="mock",
+    )
+
+    result = await extractor.extract(ocr)
+
+    meta = result.report.meta
+    assert meta.patient_name == "Test Patient"
+    assert meta.age == 45
+    assert meta.sex == "Male"
+    assert meta.report_name == "Complete Blood Count"
+
+    assert len(result.report.results) == 2
+    haemoglobin = result.report.results[0]
+    assert haemoglobin.test_name == "Haemoglobin"
+    assert haemoglobin.value == pytest.approx(13.5)
+    assert haemoglobin.unit == "g/dL"
+
+    rbc = result.report.results[1]
+    assert rbc.test_name == "RBC Count"
+    assert rbc.value == pytest.approx(4.5)
+    assert rbc.unit == "million/uL"

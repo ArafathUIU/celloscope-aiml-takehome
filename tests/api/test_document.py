@@ -119,17 +119,39 @@ def test_extract_image_endpoint(fixtures_dir: Path) -> None:
     assert "raw_text" in data
     assert "report" in data
     assert isinstance(data["report"]["results"], list)
+    assert data["status"] == "success"
+    assert data["filename"] == "scan.png"
+    assert data["ocr_provider"] == "mock"
+    assert isinstance(data["processing_time_seconds"], float)
+    assert isinstance(data["applied_preprocessing"], list)
+    assert "report_name" in data["report"]["meta"]
 
 
-def test_extract_rejects_pdf_endpoint(fixtures_dir: Path) -> None:
-    pdf_bytes = (fixtures_dir / "sample.pdf").read_bytes()
+def test_extract_pdf_endpoint(fixtures_dir: Path) -> None:
+    pdf_bytes = (fixtures_dir / "lab_report.pdf").read_bytes()
     response = client.post(
         "/api/v1/documents/extract",
         files={"document": ("report.pdf", BytesIO(pdf_bytes), "application/pdf")},
     )
 
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["filename"] == "report.pdf"
+    assert data["ocr_provider"] == "mock"
+    assert "raw_text" in data
+    assert len(data["report"]["results"]) >= 1
+    assert data["report"]["results"][0]["raw_line"] == "Hb: 12.5 mg/dL"
+
+
+def test_extract_zero_page_pdf_endpoint(fixtures_dir: Path) -> None:
+    pdf_bytes = (fixtures_dir / "sample.pdf").read_bytes()
+    response = client.post(
+        "/api/v1/documents/extract",
+        files={"document": ("empty.pdf", BytesIO(pdf_bytes), "application/pdf")},
+    )
+
     assert response.status_code == 400
-    assert "image" in response.json()["detail"].lower()
 
 
 def test_extract_missing_file_endpoint() -> None:
