@@ -9,6 +9,9 @@ dependencies = [
     "fastapi>=0.141.1",
     "faster-whisper>=1.2.1",
     "opencv-python-headless>=5.0.0.93",
+    "paddleocr>=3,<4",
+    "paddlepaddle>=3,<4",
+    "paddlex>=3.7,<3.8",
     "pydantic>=2.13.4",
     "pydantic-settings>=2.14.2",
     "pymupdf>=1.28.2",
@@ -16,6 +19,9 @@ dependencies = [
     "python-multipart>=0.0.32",
     "uvicorn>=0.52.1",
 ]
+
+[tool.uv]
+exclude-dependencies = ["opencv-contrib-python"]
 
 [dependency-groups]
 dev = [
